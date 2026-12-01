@@ -34,6 +34,7 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Operation.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/ScopeOpUtils.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/ComputeBlockOpt/Common.h"
@@ -76,7 +77,7 @@ static bool isExpLike(Operation *op) {
 /// is what lets the whole unit travel to another block.
 static bool collectRawLoadUnit(Value loadValue,
                                CVPipeline::ComputeBlockIdManager &bm,
-                               int blockId,
+                               int blockId, Block *copyBlock,
                                SmallVectorImpl<Operation *> &loadOps) {
   auto toTensorOp = loadValue.getDefiningOp<bufferization::ToTensorOp>();
   if (!toTensorOp || bm.getBlockIdByOp(toTensorOp) != blockId) {
@@ -94,7 +95,7 @@ static bool collectRawLoadUnit(Value loadValue,
       continue;
     }
     if (bm.getBlockIdByOp(copyOp) != blockId ||
-        copyOp->getBlock() != toTensorOp->getBlock()) {
+        copyOp->getBlock() != copyBlock) {
       return false;
     }
     loadOps.assign({toTensorOp.getOperation(), copyOp.getOperation(),
@@ -136,14 +137,17 @@ static bool matchExpLoadPattern(linalg::BroadcastOp broadcastOp,
   // child of it.
   Value loadValue = expOp->getOperand(0);
   Operation *loadCarrier = loadValue.getDefiningOp();
-  if (!loadCarrier || loadCarrier->getBlock() != broadcastOp->getBlock() ||
+  const bool legacy = CVPipeline::usesLegacyLoadPipeline(broadcastOp);
+  if (!loadCarrier ||
+      (!legacy && loadCarrier->getBlock() != broadcastOp->getBlock()) ||
       bm.getBlockIdByOp(loadCarrier) != blockId || !loadCarrier->hasOneUse()) {
     return false;
   }
   SmallVector<Operation *> loadOps;
   if (CVPipeline::isLoadScope(loadCarrier)) {
     loadOps = {loadCarrier};
-  } else if (!collectRawLoadUnit(loadValue, bm, blockId, loadOps)) {
+  } else if (!collectRawLoadUnit(loadValue, bm, blockId,
+                                 broadcastOp->getBlock(), loadOps)) {
     return false;
   }
 

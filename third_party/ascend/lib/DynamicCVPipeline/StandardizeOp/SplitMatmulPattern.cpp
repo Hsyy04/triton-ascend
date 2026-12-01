@@ -51,6 +51,7 @@
 #include "mlir/Interfaces/ViewLikeInterface.h"
 #include "mlir/Support/LLVM.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/PlanComputeBlock/Common.h"
 #include "ascend/include/DynamicCVPipeline/StandardizeOp/PatternMatchRewrites.h"
@@ -561,7 +562,8 @@ static bool shouldSplitByInput(linalg::MatmulOp matmulOp, Value &outerOutValue,
   }
 
   if (operationIsFillZero(outerInValue.getDefiningOp()) ||
-      llvm::isa<tensor::EmptyOp>(outerInValue.getDefiningOp())) {
+      (!CVPipeline::usesLegacyLoadPipeline(matmulOp) &&
+       llvm::isa<tensor::EmptyOp>(outerInValue.getDefiningOp()))) {
     LOG_DEBUG("Not split because bias is zero. " << matmulOp);
     return false;
   }

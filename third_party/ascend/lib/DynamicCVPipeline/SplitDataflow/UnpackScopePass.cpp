@@ -32,6 +32,7 @@
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/Pass/Pass.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/ScopeOpUtils.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/SplitDataflowPass.h"
@@ -91,6 +92,7 @@ public:
     SmallVector<scope::ScopeOp> scopes;
     module.walk([&](scope::ScopeOp scopeOp) { scopes.push_back(scopeOp); });
 
+    const bool legacy = usesLegacyLoadPipeline(module);
     for (scope::ScopeOp scopeOp : scopes) {
       llvm::SmallVector<Operation *> unpackedOps;
       // `ssbuffer.load` marks the packed unit, a property of the scope.
@@ -110,7 +112,13 @@ public:
       // The scope is trusted to carry `block_id`: a scope without it is an
       // upstream bug, reported by the passes that consume `block_id` later.
       for (Operation *op : unpackedOps) {
-        stampUnitAttrs(op, attrs);
+        if (legacy) {
+          for (const NamedAttribute &attr : attrs) {
+            op->setAttr(attr.getName(), attr.getValue());
+          }
+        } else {
+          stampUnitAttrs(op, attrs);
+        }
       }
     }
     LOG_DEBUG("After UnpackScopeOp : " << module << "\n");

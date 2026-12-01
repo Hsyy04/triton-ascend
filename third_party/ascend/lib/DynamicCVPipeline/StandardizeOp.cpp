@@ -61,6 +61,7 @@ void StandardizeOpPass::runOnOperation() {
   LOG_DEBUG("Input mlir:\n" << op);
   OpPassManager pm(op.getOperationName());
 
+  selectLoadPipeline(op);
   pm.addPass(createFuseNZSoftmaxPass());
   pm.addPass(createPatternMatchRewritePass());
   pm.addPass(createSplitMatmulPass());

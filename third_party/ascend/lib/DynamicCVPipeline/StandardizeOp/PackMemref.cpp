@@ -45,6 +45,7 @@
 #include "mlir/Pass/Pass.h"
 
 #include "ascend/include/DynamicCVPipeline/Common/Analysis.h"
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/IROrder.h"
 #include "ascend/include/DynamicCVPipeline/Common/ScalarClosure.h"
 #include "ascend/include/DynamicCVPipeline/Common/ScopeOpUtils.h"
@@ -125,10 +126,31 @@ static SmallVector<Operation *> buildPackList(ArrayRef<Operation *> unitOps,
 static void packAllCustomOpUnits(ModuleOp moduleOp);
 static void packAllLoadUnits(ModuleOp moduleOp);
 
+static bool needsLegacyLoadPipeline(ModuleOp module) {
+  // The old scheduler keeps the delta load in its consumer's compute block.
+  constexpr llvm::StringLiteral kernels[] = {
+      "parallel_nsa_compression_bwd_kernel_dkv",
+  };
+  return llvm::any_of(module.getOps<func::FuncOp>(), [&](func::FuncOp func) {
+    return !func.isExternal() && llvm::is_contained(kernels, func.getSymName());
+  });
+}
+
+void CVPipeline::selectLoadPipeline(ModuleOp module) {
+  if (needsLegacyLoadPipeline(module)) {
+    module->setAttr(kLegacyLoadPipeline, UnitAttr::get(module.getContext()));
+  } else {
+    module->removeAttr(kLegacyLoadPipeline);
+  }
+}
+
 void PackMemrefPass::runOnOperation() {
   auto moduleOp = getOperation();
+  selectLoadPipeline(moduleOp);
   packAllCustomOpUnits(moduleOp);
-  packAllLoadUnits(moduleOp);
+  if (!usesLegacyLoadPipeline(moduleOp)) {
+    packAllLoadUnits(moduleOp);
+  }
 }
 
 /// Packs every `hivm.hir.custom` with its local buffers.
@@ -163,13 +185,14 @@ static void packAllLoadUnits(ModuleOp moduleOp) {
 /// Packs `hivm.hir.custom` with its buffers into one `scope::ScopeOp`.
 /// The scope carries the analysed core type.
 static void packCustomOpUnit(hivm::CustomOp customOp) {
+  const bool legacy = usesLegacyLoadPipeline(customOp);
   auto anaRes = CustomOpAnalysis::get(customOp);
   auto [opToMark, coreType] = std::visit(
       llvm::makeVisitor(
           [&customOp](CoreType ct) -> std::pair<Operation *, CoreType> {
             return std::make_pair(customOp, ct);
           },
-          [](CustomOpAnalysis ana) -> std::pair<Operation *, CoreType> {
+          [legacy](CustomOpAnalysis ana) -> std::pair<Operation *, CoreType> {
             LDBG("packing " << ana.customOp);
             // The analysed ops build the unit; the views they read travel with
             // them. A unit spanning blocks gets no closure: it would be
@@ -186,14 +209,14 @@ static void packCustomOpUnit(hivm::CustomOp customOp) {
               return op->getBlock() == block;
             });
             SmallVector<Operation *> packList(unitOps);
-            if (sameBlock) {
+            if (!legacy && sameBlock) {
               llvm::sort(unitOps, isBeforeInIr);
               ScalarClosure closure(block, unitOps, false);
               closure.collect();
               SmallVector<Operation *> scalars(closure.getScalars());
               llvm::sort(unitOps, isBeforeInIr);
               packList = buildPackList(unitOps, scalars);
-            } else {
+            } else if (!legacy) {
               LDBG("custom op unit spans blocks; packing it without a closure");
             }
 
@@ -211,7 +234,7 @@ static void packCustomOpUnit(hivm::CustomOp customOp) {
 
             // A load-type custom op is also a load unit; tag it so OpClassifier
             // can recognize the load semantics, exactly as `packLoadUnit` does.
-            if (ana.isLoad) {
+            if (!legacy && ana.isLoad) {
               scopeOp->setAttr(CVPipeline::kScopeLoadAttr,
                                UnitAttr::get(scopeOp->getContext()));
             }

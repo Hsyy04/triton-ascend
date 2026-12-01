@@ -33,6 +33,7 @@
 #include "mlir/Interfaces/ViewLikeInterface.h"
 #include "mlir/Support/LLVM.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/PlanComputeBlock/Common.h"
 
@@ -287,11 +288,12 @@ static CoreType getCoreTypeOfSimpleOpOrCfImpl(Operation *op) {
   CoreType coreType = CoreType::UNDETERMINED;
   Operation *failingOp = nullptr;
 
+  const bool legacy = usesLegacyLoadPipeline(op);
   // Recurse through control flow, but keep packed scopes atomic: they do
   // implement RegionBranchOpInterface, yet only their shell is classified.
   op->walk<WalkOrder::PreOrder>([&](Operation *subOp) -> WalkResult {
     if ((llvm::isa<RegionBranchOpInterface>(subOp) &&
-         !llvm::isa<scope::ScopeOp>(subOp)) ||
+         (legacy || !llvm::isa<scope::ScopeOp>(subOp))) ||
         subOp->hasTrait<OpTrait::IsTerminator>()) {
       return WalkResult::advance();
     }

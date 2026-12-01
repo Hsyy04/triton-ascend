@@ -30,6 +30,7 @@
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassRegistry.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/LoopScheduleAttrs.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/RemoveAttributes.h"
@@ -59,7 +60,7 @@ static constexpr llvm::StringLiteral kAttrsToRemove[]{
     kDepMark,           kIntraDeps,
     kSubBlock,          kMergeSmallBlockFirstRunDone,
     kSplittedIf,        kLoopDepthAttr,
-    kLoopRegionAttr};
+    kLoopRegionAttr,    kLegacyLoadPipeline};
 
 void RemoveSsbufAttrPass::runOnOperation() {
   auto module = getOperation();

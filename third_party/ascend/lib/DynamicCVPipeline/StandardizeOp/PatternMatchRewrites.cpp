@@ -32,6 +32,7 @@
 #include "mlir/Support/WalkResult.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
+#include "ascend/include/DynamicCVPipeline/Common/LoadPipeline.h"
 #include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/StandardizeOp/Passes.h"
 #include "ascend/include/DynamicCVPipeline/StandardizeOp/PatternMatchRewrites.h"
@@ -217,7 +218,7 @@ void PatternMatchRewritePass::runOnOperation() {
     return;
   }
 
-  if (verifyMaynotExec(moduleOp)) {
+  if (!usesLegacyLoadPipeline(moduleOp) && verifyMaynotExec(moduleOp)) {
     return;
   }
 

@@ -32,6 +32,8 @@ namespace mlir::CVPipeline {
 
 std::unique_ptr<OperationPass<ModuleOp>> createFuseNZSoftmaxPass();
 std::unique_ptr<OperationPass<ModuleOp>> createPatternMatchRewritePass();
+// Select the load pipeline before standardization rewrites inspect the mode.
+void selectLoadPipeline(ModuleOp module);
 std::unique_ptr<OperationPass<ModuleOp>> createPackMemrefPass();
 
 } // namespace mlir::CVPipeline
