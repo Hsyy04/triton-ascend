@@ -117,40 +117,24 @@ bool isInsideMainLoopForOpTraverse(Operation *op) {
   return false;
 }
 
-SmallVector<Value>
-collectBufferValues(DenseMap<Value, SmallVector<Value>> &depValueMap,
-                    const DenseSet<Value> &clonedDepVals) {
+static SmallVector<Value>
+collectBufferValues(const DenseMap<Value, SmallVector<Value>> &depValueMap,
+                    const DenseSet<Value> &clonedDepVals,
+                    ArrayRef<Operation *> opsInIrOrder) {
+  DenseSet<Value> depValues;
+  for (const auto &entry : depValueMap)
+    depValues.insert(entry.second.begin(), entry.second.end());
+
   SmallVector<Value> valueList;
-  llvm::DenseSet<Value> seenVals;
-
-  for (auto &p : depValueMap) {
-    for (Value depVal : p.second) {
-      Operation *op = depVal.getDefiningOp();
-      if (!op)
-        continue;
-      if (!seenVals.insert(depVal).second)
-        continue;
-
-      auto shapedType = dyn_cast<ShapedType>(depVal.getType());
-      if (!shapedType)
-        continue;
-
-      // Skip tensor::EmptyOp - it carries no producer-consumer value flow
-      if (isa<tensor::EmptyOp>(op))
-        continue;
-
-      // Skip depVals that were already cloned by cloneEmptyFillsInBlocks
-      if (clonedDepVals.contains(depVal))
-        continue;
-
-      // Skip bufferization.alloc_tensor
-      if (isa<bufferization::AllocTensorOp>(op))
-        continue;
-
-      valueList.push_back(depVal);
-    }
+  // Use the producer's IR order, since the hash of a Value uses its address.
+  for (Operation *op : opsInIrOrder) {
+    if (isa<tensor::EmptyOp, bufferization::AllocTensorOp>(op))
+      continue;
+    for (Value result : op->getResults())
+      if (isa<ShapedType>(result.getType()) &&
+          !clonedDepVals.contains(result) && depValues.contains(result))
+        valueList.push_back(result);
   }
-
   return valueList;
 }
 
@@ -1381,7 +1365,8 @@ static int addInnerMultiBuffer(MainLoop mainLoop, OpBuilder &builder,
   if (cloneAllocTensorsInBlocks(mainLoop, blocks, depValueMap, depUserMap,
                                 globalBuilder) != 0)
     return -1;
-  auto valueList = collectBufferValues(depValueMap, phase1ClonedDepVals);
+  auto valueList =
+      collectBufferValues(depValueMap, phase1ClonedDepVals, allOps);
   LLVM_DEBUG(
       llvm::dbgs()
       << "[addInnerMultiBuffer] before insertBuffersBeforeLoop, valueList.size="
