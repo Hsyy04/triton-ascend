@@ -33,15 +33,28 @@ class ReorderOpsByBlockIdPass
 public:
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(ReorderOpsByBlockIdPass);
 
-  ReorderOpsByBlockIdPass() = default;
+  explicit ReorderOpsByBlockIdPass(bool hoistPadding = false) {
+    hoistPaddingConditions = hoistPadding;
+  }
+  ReorderOpsByBlockIdPass(const ReorderOpsByBlockIdPass &other)
+      : PassWrapper(other) {}
+
   void runOnOperation() override;
 
   llvm::StringRef getArgument() const final {
     return "reorder-ops-by-block-id";
   }
+
+private:
+  Option<bool> hoistPaddingConditions{
+      *this, "hoist-padding-conditions",
+      llvm::cl::desc("Hoist vector load padding predicates before independent "
+                     "scalar loads"),
+      llvm::cl::init(false)};
 };
 
-std::unique_ptr<OperationPass<ModuleOp>> createReorderOpsByBlockIdPass();
+std::unique_ptr<OperationPass<ModuleOp>>
+createReorderOpsByBlockIdPass(bool hoistPaddingConditions = false);
 
 // Final, conservative ordering of old-carry readers before event writers.
 class ReorderOuterEventCarryPass

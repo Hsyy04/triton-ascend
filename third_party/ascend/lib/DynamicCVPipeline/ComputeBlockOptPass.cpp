@@ -77,7 +77,7 @@ void ComputeBlockOptPass::runOnOperation() {
 
   pm.addPass(createRelocateMemrefDeclPass());
   pm.addPass(createUnpackScopePass());
-  pm.addPass(createReorderOpsByBlockIdPass());
+  pm.addPass(createReorderOpsByBlockIdPass(/*hoistPaddingConditions=*/true));
 
   if (failed(runPipeline(pm, module))) {
     if (!CVPipeline::hasFallbackAttr(module)) {

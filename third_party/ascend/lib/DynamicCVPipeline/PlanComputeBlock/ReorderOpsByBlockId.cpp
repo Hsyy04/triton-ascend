@@ -35,15 +35,20 @@
 #include "llvm/Support/raw_ostream.h"
 
 #include "mlir/Analysis/AliasAnalysis.h"
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Bufferization/IR/Bufferization.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/GPU/IR/GPUDialect.h"
 #include "mlir/Dialect/Linalg/IR/Linalg.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
+#include "mlir/Dialect/Tensor/IR/Tensor.h"
 #include "mlir/IR/Block.h"
+#include "mlir/IR/Dominance.h"
+#include "mlir/IR/Matchers.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/Visitors.h"
+#include "mlir/Interfaces/SideEffectInterfaces.h"
 #include "mlir/Pass/Pass.h"
 
 #include "ascend/include/DynamicCVPipeline/Common/MemoryEffectsTracker.h"
@@ -52,7 +57,7 @@
 #include "ascend/include/DynamicCVPipeline/PlanComputeBlock/ComputeBlockIdManager.h"
 #include "ascend/include/DynamicCVPipeline/PlanComputeBlock/ReorderOpsByBlockId.h"
 
-#include "DynamicCVPipeline/Common/DependencyHelper.h"
+#include "ascend/include/DynamicCVPipeline/Common/DependencyHelper.h"
 #include "bishengir/Dialect/HIVM/IR/HIVM.h"
 #include "bishengir/Dialect/HIVM/IR/HIVMImpl.h"
 #include "bishengir/Dialect/HIVM/Utils/Utils.h"
@@ -507,9 +512,108 @@ static void applyReorder(Block &block, ArrayRef<Operation *> reordered) {
   }
 }
 
+static bool isPaddedCopy(scf::IfOp padding, std::optional<int> blockId) {
+  if (!padding->hasAttr("hivm.unlikely_condition") ||
+      !padding.getElseRegion().empty() ||
+      !llvm::hasSingleElement(padding.thenBlock()->without_terminator()))
+    return false;
+
+  auto fill = dyn_cast<linalg::FillOp>(padding.thenBlock()->front());
+  if (!fill || fill.getNumResults() != 0 ||
+      !matchPattern(fill.getInputs().front(), m_AnyZeroFloat()))
+    return false;
+
+  Value buffer = fill.getOutputs().front();
+  if (!buffer.getDefiningOp<memref::AllocOp>())
+    return false;
+
+  return llvm::any_of(buffer.getUsers(), [&](Operation *user) {
+    auto view = dyn_cast<memref::SubViewOp>(user);
+    if (!view || view->getBlock() != padding->getBlock() ||
+        !padding->isBeforeInBlock(view))
+      return false;
+    return llvm::any_of(view->getUsers(), [&](Operation *consumer) {
+      auto copy = dyn_cast<memref::CopyOp>(consumer);
+      return copy && copy.getTarget() == view.getResult() &&
+             copy->getBlock() == padding->getBlock() &&
+             getOpBlockId(copy) == blockId;
+    });
+  });
+}
+
+static bool feedsVectorComputation(memref::LoadOp load, scf::IfOp padding,
+                                   std::optional<int> blockId) {
+  auto view = load.getMemRef().getDefiningOp<memref::ReinterpretCastOp>();
+  auto source =
+      view ? dyn_cast<BlockArgument>(view.getSource()) : BlockArgument{};
+  if (!source || !isa<func::FuncOp>(source.getOwner()->getParentOp()) ||
+      !isa<FloatType>(load.getType()))
+    return false;
+
+  return llvm::any_of(load->getUsers(), [&](Operation *user) {
+    return user->getBlock() == load->getBlock() &&
+           user->isBeforeInBlock(padding) && getOpBlockId(user) == blockId &&
+           isa<tensor::InsertOp, linalg::FillOp>(user) &&
+           llvm::any_of(user->getResultTypes(),
+                        [](Type type) { return isa<RankedTensorType>(type); });
+  });
+}
+
+static void hoistVectorPaddingConditions(Block &block) {
+  DominanceInfo dominance;
+  for (auto padding : block.getOps<scf::IfOp>()) {
+    auto blockId = getOpBlockId(padding);
+    if (!blockId || getCoreTypeOfSimpleOpOrCf(padding) != VECTOR_ONLY ||
+        !isPaddedCopy(padding, blockId))
+      continue;
+
+    Operation *anchor = nullptr;
+    for (Operation *op = padding->getPrevNode(); op; op = op->getPrevNode()) {
+      if (isSyncOp(op) || getOpBlockId(op) != blockId)
+        break;
+      if (auto load = dyn_cast<memref::LoadOp>(op);
+          load && feedsVectorComputation(load, padding, blockId)) {
+        anchor = op;
+        break;
+      }
+    }
+    if (!anchor)
+      continue;
+
+    // Collect the entire movable slice before making any changes.
+    SmallVector<Value> worklist{padding.getCondition()};
+    DenseSet<Operation *> slice;
+    bool movable = true;
+    while (!worklist.empty()) {
+      Value value = worklist.pop_back_val();
+      if (dominance.properlyDominates(value, anchor))
+        continue;
+      Operation *def = value.getDefiningOp();
+      if (!def || def->getBlock() != &block || getOpBlockId(def) != blockId ||
+          !isa<arith::ArithDialect>(def->getDialect()) ||
+          !isa<IntegerType, IndexType>(value.getType()) ||
+          !isMemoryEffectFree(def) || !isSpeculatable(def)) {
+        movable = false;
+        break;
+      }
+      if (slice.insert(def).second)
+        llvm::append_range(worklist, def->getOperands());
+    }
+    if (!movable)
+      continue;
+
+    auto ordered = llvm::to_vector(slice);
+    llvm::sort(ordered, [](Operation *lhs, Operation *rhs) {
+      return lhs->isBeforeInBlock(rhs);
+    });
+    for (Operation *op : ordered)
+      op->moveBefore(anchor);
+  }
+}
+
 static llvm::LogicalResult
 reorderOpsInBlock(Block &block, const MemoryDependenceGraph &memGraph,
-                  ComputeBlockIdManager &bm) {
+                  ComputeBlockIdManager &bm, bool hoistPaddingConditions) {
   const auto allOps =
       llvm::to_vector(llvm::make_pointer_range(block.without_terminator()));
 
@@ -532,6 +636,8 @@ reorderOpsInBlock(Block &block, const MemoryDependenceGraph &memGraph,
   }
 
   applyReorder(block, reorderedRes.value());
+  if (hoistPaddingConditions)
+    hoistVectorPaddingConditions(block);
 
   // Verify the sync fence invariant: every op that preceded (followed) a
   // gpu.barrier / hivm.sync_block_all in the original source order must still
@@ -586,23 +692,19 @@ void ReorderOpsByBlockIdPass::runOnOperation() {
   auto &aa = getAnalysis<AliasAnalysis>();
   auto memGraph = MemoryDependenceGraph(moduleOp, aa);
   auto bm = ComputeBlockIdManager(moduleOp);
-  auto result = moduleOp.walk([&](Block *block) {
-    auto *parentOp = block->getParentOp();
-    if (!parentOp ||
-        // whitelist ops to reorder
-        !(isa<func::FuncOp>(parentOp) ||
-          isa<scf::SCFDialect>(parentOp->getDialect()))) {
-      return WalkResult::skip();
-    }
-    if (llvm::failed(reorderOpsInBlock(*block, memGraph, bm))) {
-      return WalkResult::interrupt();
-    }
-    return WalkResult::advance();
+  SmallVector<Block *> blocks;
+  moduleOp.walk([&](Block *block) {
+    Operation *parent = block->getParentOp();
+    if (parent && (isa<func::FuncOp>(parent) ||
+                   isa<scf::SCFDialect>(parent->getDialect())))
+      blocks.push_back(block);
   });
-
-  if (result.wasInterrupted()) {
-    CVPipeline::setFallbackAttr(moduleOp, CVPipeline::ERRCODE_FAILED);
-    return;
+  for (Block *block : blocks) {
+    if (failed(
+            reorderOpsInBlock(*block, memGraph, bm, hoistPaddingConditions))) {
+      CVPipeline::setFallbackAttr(moduleOp, CVPipeline::ERRCODE_FAILED);
+      return;
+    }
   }
 
   LOG_DEBUG("Output mlir:\n" << moduleOp << "\n");
@@ -610,6 +712,6 @@ void ReorderOpsByBlockIdPass::runOnOperation() {
 }
 
 std::unique_ptr<OperationPass<ModuleOp>>
-mlir::triton::createReorderOpsByBlockIdPass() {
-  return std::make_unique<ReorderOpsByBlockIdPass>();
+mlir::triton::createReorderOpsByBlockIdPass(bool hoistPaddingConditions) {
+  return std::make_unique<ReorderOpsByBlockIdPass>(hoistPaddingConditions);
 }

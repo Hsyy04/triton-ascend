@@ -86,7 +86,7 @@ void registerPlanComputeBlockPasses() {
   });
   registerPass(createPlanCubeBlockPass);
   registerPass(createPlanVectorBlockPass);
-  registerPass(createReorderOpsByBlockIdPass);
+  registerPass([] { return createReorderOpsByBlockIdPass(); });
 }
 
 } // namespace triton
