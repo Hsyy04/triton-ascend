@@ -20,7 +20,7 @@
  * THE SOFTWARE.
  */
 
-#include "DynamicCVPipeline/Common/Utils.h"
+#include "ascend/include/DynamicCVPipeline/Common/Utils.h"
 #include "ascend/include/DynamicCVPipeline/ComputeBlockOpt/Common.h"
 #include "ascend/include/DynamicCVPipeline/ComputeBlockOpt/Passes.h"
 #include "ascend/include/DynamicCVPipeline/PlanComputeBlock/Common.h"
@@ -71,6 +71,37 @@ public:
 
 namespace {
 
+static bool isI1Type(Type type) {
+  if (auto tensorType = dyn_cast<TensorType>(type))
+    type = tensorType.getElementType();
+  return type.isInteger(1);
+}
+
+/// Collect the same-block backward slice atomically. Values defined outside
+/// producer's MLIR block are boundaries and keep their existing placement.
+static FailureOr<SmallVector<Operation *>>
+collectSinkableDependencies(Operation *producer) {
+  SetVector<Operation *> dependencies;
+  SmallVector<Operation *> worklist{producer};
+  while (!worklist.empty()) {
+    Operation *op = worklist.pop_back_val();
+    for (Value operand : op->getOperands()) {
+      Operation *dependency = operand.getDefiningOp();
+      if (!dependency || dependency->getBlock() != producer->getBlock())
+        continue;
+      if (!dependencies.insert(dependency))
+        continue;
+      auto coreType = CVPipeline::getCoreTypeOfSimpleOpOrCf(dependency);
+      if (dependency->getNumResults() != 1 ||
+          coreType == CVPipeline::CoreType::CUBE_ONLY ||
+          coreType == CVPipeline::CoreType::CUBE_AND_VECTOR)
+        return failure();
+      worklist.push_back(dependency);
+    }
+  }
+  return SmallVector<Operation *>(dependencies.begin(), dependencies.end());
+}
+
 static bool isValidI1Producer(Operation *op) {
   if (isa<scf::SCFDialect>(op->getDialect())) {
     return false;
@@ -119,7 +150,12 @@ void SinkI1ProducersIntoUsersPass::runOnOperation() {
     }
   });
 
+  SmallVector<Operation *> otherToI1Nodes;
   for (Operation *p : llvm::reverse(producers)) {
+    bool hasNonI1Operand = llvm::any_of(
+        p->getOperandTypes(), [](Type type) { return !isI1Type(type); });
+    if (hasNonI1Operand)
+      otherToI1Nodes.push_back(p);
     SetVector<Operation *> consumers;
     for (OpOperand &use : p->getUses()) {
       Operation *consumer = use.getOwner();
@@ -135,8 +171,10 @@ void SinkI1ProducersIntoUsersPass::runOnOperation() {
     }
     LOG_DEBUG("Producer: " << *p << "have " << consumers.size()
                            << " consumers.\n");
-    LLVM_DEBUG(
-        for (auto c : consumers) { LOG_DEBUG("consumer: " << *c << "\n"); });
+    LLVM_DEBUG({
+      for (auto c : consumers)
+        LOG_DEBUG("consumer: " << *c << "\n");
+    });
     DenseSet<int> seenBlockIds;
     DenseMap<int, Operation *> blockId2Producer;
     auto orderedConsumuers = mlir::topologicalSort(consumers);
@@ -180,6 +218,8 @@ void SinkI1ProducersIntoUsersPass::runOnOperation() {
       // Create one producer for now blockid.
       LOG_DEBUG("clone producer " << *p << " to " << consumerBlockId << "\n");
       auto cloned = OpBuilder(consumerInblock).clone(*p);
+      if (hasNonI1Operand)
+        otherToI1Nodes.push_back(cloned);
       blockId2Producer.insert({consumerBlockId, cloned});
       bm.updateBlockId(cloned, consumerBlockId);
       for (auto info : llvm::enumerate(p->getResults())) {
@@ -189,6 +229,19 @@ void SinkI1ProducersIntoUsersPass::runOnOperation() {
             [&](OpOperand &use) { return use.getOwner() == consumerInblock; });
       }
     }
+  }
+
+  for (Operation *producer : otherToI1Nodes) {
+    auto dependencies = collectSinkableDependencies(producer);
+    if (failed(dependencies)) {
+      LOG_DEBUG("skip dependency sinking for " << *producer << "\n");
+      continue;
+    }
+    int targetBlockId = bm.getBlockIdByOp(producer);
+    // SSA order already places the slice before producer; only compute-block
+    // membership needs to change here.
+    for (Operation *dependency : *dependencies)
+      bm.updateBlockIdWithInner(dependency, targetBlockId);
   }
 }
 
