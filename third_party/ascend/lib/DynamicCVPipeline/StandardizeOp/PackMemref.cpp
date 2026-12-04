@@ -142,19 +142,19 @@ void PackMemrefPass::runOnOperation() {
   bool hasTargetKernel = false;
   bool hasTritonFunc = false;
 
-  for (auto funcOp : moduleOp.getOps<func::FuncOp>()) {
-    StringRef funcName = funcOp.getSymName();
+  // for (auto funcOp : moduleOp.getOps<func::FuncOp>()) {
+  //   StringRef funcName = funcOp.getSymName();
 
-    if (funcName == "chunk_kda_bwd_kernel_intra")
-      hasTargetKernel = true;
-    else if (funcName.starts_with("triton"))
-      hasTritonFunc = true;
+  //   if (funcName == "chunk_kda_bwd_kernel_intra")
+  //     hasTargetKernel = true;
+  //   else if (funcName.starts_with("triton"))
+  //     hasTritonFunc = true;
 
-    if (hasTargetKernel && hasTritonFunc) {
-      signalPassFailure();
-      return;
-    }
-  }
+  //   if (hasTargetKernel && hasTritonFunc) {
+  //     signalPassFailure();
+  //     return;
+  //   }
+  // }
 
   const bool legacy = needsLegacyLoadPipeline(moduleOp);
   if (legacy) {
