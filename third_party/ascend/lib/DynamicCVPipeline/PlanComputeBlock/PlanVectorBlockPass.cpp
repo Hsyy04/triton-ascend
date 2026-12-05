@@ -35,6 +35,8 @@
 
 #include "mlir/Analysis/AliasAnalysis.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "mlir/Dialect/Linalg/IR/Linalg.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/Block.h"
 #include "mlir/IR/Operation.h"
@@ -534,6 +536,46 @@ collectKeepOpsFromCube(Block *block, SmallVector<Operation *> toProcess,
   return keepOps;
 }
 
+// Cube producers have already been bypassed when their users become ready.
+// Defer joins with a later matmul until that matmul's own vector stage.
+static SetVector<Operation *> collectKdaVectorStage(
+    Block *block, const SmallVector<Operation *> &group,
+    const DenseMap<Operation *, bool> &visited,
+    const CVPipeline::MemoryDependenceGraph &memGraph,
+    ComputeBlockIdManager &bm) {
+  DependencyHelper deps{memGraph};
+  SmallVector<std::pair<int, Operation *>> consumers;
+  std::optional<int> firstId;
+  for (Operation *op : group) {
+    deps.forEachSourceInSameBlock(op, [&](Operation *source) {
+      if (!isa<linalg::MatmulOp>(source) || !visited.lookup(source))
+        return;
+      int id = bm.getBlockIdByOp(source);
+      if (!firstId || id < *firstId)
+        firstId = id;
+      consumers.emplace_back(id, op);
+    });
+  }
+  SmallVector<Operation *> current, later;
+  for (auto [id, op] : consumers) {
+    if (id == *firstId)
+      current.push_back(op);
+    else
+      later.push_back(op);
+  }
+  if (later.empty())
+    return {};
+
+  auto deferred = collectKeepOpsFromCube(block, later, group, memGraph);
+  auto users = collectKeepOpsFromCube(block, current, group, memGraph);
+  SmallVector<Operation *> stage;
+  for (Operation *op : users)
+    if (!deferred.contains(op))
+      stage.push_back(op);
+  // Include side inputs so evicting other candidates preserves SSA dominance.
+  return collectKeepOpsToCube(block, stage, group, memGraph);
+}
+
 void reverseRefineFuseGroup(Block *block,
                             SmallVector<Operation *> &nowFuseGroup,
                             DenseMap<Operation *, bool> &visited,
@@ -541,6 +583,17 @@ void reverseRefineFuseGroup(Block *block,
                             DenseMap<Operation *, int> &indegree,
                             const CVPipeline::MemoryDependenceGraph &memGraph,
                             ComputeBlockIdManager &bm) {
+  auto func = block->getParentOp()->getParentOfType<func::FuncOp>();
+  if (func && func.getSymName() == "chunk_kda_bwd_kernel_intra") {
+    auto keep = collectKdaVectorStage(block, nowFuseGroup, visited, memGraph, bm);
+    if (!keep.empty() && keep.size() < nowFuseGroup.size()) {
+      evictAndRestoreState(block, keep, nowFuseGroup, visited, candidates,
+                           indegree, memGraph);
+      LOG_DEBUG("KDA reverse cutting, kept " << keep.size() << "\n");
+    }
+    return;
+  }
+
   // 1. Find ops in fuse group whose pre node is a non-fusable op
   auto toProcess =
       findOpsAdjacentFromCube(block, nowFuseGroup, visited, memGraph, bm);
