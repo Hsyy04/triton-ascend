@@ -264,6 +264,39 @@ static EffectsTy filterOuterEffects(EffectsTy effects, Operation *op) {
   return filtered;
 }
 
+// A stride helper nested in KDA's loop must not turn the enclosing if
+// into a barrier for unrelated buffers. Keep unknown calls conservative.
+static bool collectKdaEffects(Operation *op, EffectsTy &effects) {
+  if (auto call = dyn_cast<func::CallOp>(op)) {
+    bool load = call.getCallee().starts_with("triton_stride_load");
+    bool store = call.getCallee().starts_with("triton_stride_store");
+    if (!load && !store)
+      return false;
+    if (call.getNumOperands() == 0 ||
+        !isa<BaseMemRefType>(call.getOperand(0).getType()))
+      return false;
+    if (load)
+      effects.emplace_back(MemoryEffects::Read::get(), &op->getOpOperand(0));
+    else
+      effects.emplace_back(MemoryEffects::Write::get(), &op->getOpOperand(0));
+    return true;
+  }
+
+  bool recursive = op->hasTrait<OpTrait::HasRecursiveMemoryEffects>();
+  if (auto interface = dyn_cast<MemoryEffectOpInterface>(op))
+    interface.getEffects(effects);
+  else if (!recursive)
+    return false;
+
+  if (recursive)
+    for (Region &region : op->getRegions())
+      for (Block &block : region)
+        for (Operation &nested : block)
+          if (!collectKdaEffects(&nested, effects))
+            return false;
+  return true;
+}
+
 /// Collect `op`'s own effects, without the per-op-kind cases of
 /// `collectOuterEffects`; set `unknown` when the op has no effect information.
 static EffectsTy collectOuterEffectsDefault(Operation *op, bool &unknown,
@@ -271,6 +304,14 @@ static EffectsTy collectOuterEffectsDefault(Operation *op, bool &unknown,
   std::optional<SmallVector<MemoryEffects::EffectInstance>> raw;
   if (recursive) {
     raw = getEffectsRecursively(op);
+    if (!raw) {
+      auto func = op->getParentOfType<func::FuncOp>();
+      if (func && func.getSymName() == "chunk_kda_bwd_kernel_intra") {
+        EffectsTy effects;
+        if (collectKdaEffects(op, effects))
+          raw = std::move(effects);
+      }
+    }
   } else if (auto effectInterface = dyn_cast<MemoryEffectOpInterface>(op)) {
     raw.emplace();
     effectInterface.getEffects(*raw);
