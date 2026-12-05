@@ -162,24 +162,86 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         memref.copy %subview, %subview_10 : memref<?x?xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[128, 1]>>
         %84 = bufferization.to_tensor %alloc restrict writable : memref<32x128xf32>
         %85 = arith.cmpi sgt, %30, %c0_i32 : i32
-        %86 = arith.subi %arg16, %33 : i32
-        %87 = arith.addi %86, %c31_i32 : i32
-        %88 = arith.divsi %87, %c32_i32 : i32
-        %89 = arith.minsi %88, %c2_i32 : i32
-        %90 = arith.subi %89, %c1_i32 : i32
-        %91 = arith.cmpi slt, %30, %90 : i32
-        %92 = arith.subi %arg16, %35 : i32
-        %93 = arith.subi %92, %c1_i32 : i32
-        %94 = arith.minsi %93, %c16_i32 : i32
-        %95 = arith.trunci %94 : i32 to i16
-        %96 = tensor.empty() : tensor<1x128xi16>
-        %97 = linalg.fill ins(%95 : i16) outs(%96 : tensor<1x128xi16>) -> tensor<1x128xi16>
-        %98 = func.call @triton_gather(%84, %97, %c0_i32) : (tensor<32x128xf32>, tensor<1x128xi16>, i32) -> tensor<1x128xf32>
+        %86 = arith.divsi %arg22, %c32_i32 : i32
+        %87 = arith.remsi %arg22, %c32_i32 : i32
+        %88 = arith.remsi %arg20, %c2_i32 : i32
+        %89 = arith.muli %86, %arg16 : i32
+        %90 = arith.muli %arg21, %c64_i32 : i32
+        %91 = arith.muli %88, %c32_i32 : i32
+        %92 = arith.addi %90, %91 : i32
+        %93 = arith.index_cast %92 : i32 to index
+        %94 = arith.muli %89, %c32_i32 : i32
+        %95 = arith.addi %94, %87 : i32
+        %96 = arith.index_cast %95 : i32 to index
+        %97 = arith.index_cast %arg16 : i32 to index
+        %98 = arith.maxsi %92, %c0_i32 : i32
+        %99 = arith.index_cast %98 : i32 to index
+        %100 = arith.cmpi sge, %93, %c0 : index
+        %101 = arith.subi %97, %99 : index
+        %102 = arith.maxsi %101, %c0 : index
+        %103 = arith.minsi %102, %c32 : index
+        %104 = arith.select %100, %103, %c0 : index
+        %105 = arith.cmpi slt, %104, %c32 : index
+        %106 = arith.muli %99, %c32 : index
+        %107 = arith.addi %96, %106 : index
+        %reinterpret_cast_11 = memref.reinterpret_cast %arg5 to offset: [%107], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
+        %alloc_12 = memref.alloc() : memref<32xf32>
+        annotation.mark %alloc_12 : memref<32xf32>
+        scf.if %105 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_12 : memref<32xf32>)
+        } {hivm.unlikely_condition}
+        %subview_13 = memref.subview %reinterpret_cast_11[0] [%104] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
+        %subview_14 = memref.subview %alloc_12[0] [%104] [1] : memref<32xf32> to memref<?xf32, strided<[1]>>
+        memref.copy %subview_13, %subview_14 : memref<?xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[1]>>
+        %108 = bufferization.to_tensor %alloc_12 restrict writable : memref<32xf32>
+        %109 = arith.divsi %arg22, %c32_i32 : i32
+        %110 = arith.remsi %arg22, %c32_i32 : i32
+        %111 = arith.divsi %arg20, %c2_i32 : i32
+        %112 = arith.remsi %arg20, %c2_i32 : i32
+        %113 = arith.muli %109, %arg16 : i32
+        %114 = arith.muli %arg21, %c64_i32 : i32
+        %115 = arith.muli %112, %c32_i32 : i32
+        %116 = arith.addi %114, %115 : i32
+        %117 = arith.index_cast %116 : i32 to index
+        %118 = arith.muli %111, %c128_i32 : i32
+        %119 = arith.index_cast %118 : i32 to index
+        %120 = arith.muli %113, %c32_i32 : i32
+        %121 = arith.addi %120, %110 : i32
+        %122 = arith.muli %121, %c128_i32 : i32
+        %123 = arith.index_cast %122 : i32 to index
+        %124 = arith.index_cast %arg16 : i32 to index
+        %125 = arith.maxsi %116, %c0_i32 : i32
+        %126 = arith.index_cast %125 : i32 to index
+        %127 = arith.maxsi %118, %c0_i32 : i32
+        %128 = arith.index_cast %127 : i32 to index
+        %129 = arith.muli %126, %c4096 : index
+        %130 = arith.addi %123, %129 : index
+        %131 = arith.addi %130, %128 : index
+        %132 = arith.cmpi sge, %117, %c0 : index
+        %133 = arith.subi %124, %126 : index
+        %134 = arith.maxsi %133, %c0 : index
+        %135 = arith.minsi %134, %c32 : index
+        %136 = arith.select %132, %135, %c0 : index
+        %137 = arith.cmpi ult, %119, %c128 : index
+        %138 = arith.select %137, %c128, %c0 : index
+        %139 = arith.cmpi slt, %136, %c32 : index
+        %140 = arith.cmpi slt, %138, %c128 : index
+        %141 = arith.ori %139, %140 : i1
+        %reinterpret_cast_15 = memref.reinterpret_cast %arg2 to offset: [%131], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
+        %alloc_16 = memref.alloc() : memref<32x128xbf16>
+        annotation.mark %alloc_16 : memref<32x128xbf16>
+        scf.if %141 {
+          linalg.fill ins(%cst_3 : bf16) outs(%alloc_16 : memref<32x128xbf16>)
+        } {hivm.unlikely_condition}
+        %subview_17 = memref.subview %reinterpret_cast_15[0, 0] [%136, %138] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
+        %subview_18 = memref.subview %alloc_16[0, 0] [%136, %138] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
+        memref.copy %subview_17, %subview_18 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
+        %142 = bufferization.to_tensor %alloc_16 restrict writable : memref<32x128xbf16>
         hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 2
-        hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 11
-        hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 3
         hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 12
-        %99:2 = scf.if %85 -> (tensor<32x128xf32>, tensor<32x128xf32>) {
+        hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 3
+        hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 13
+        %143:2 = scf.if %85 -> (tensor<32x128xf32>, tensor<32x128xf32>) {
           %571 = arith.muli %29, %c128_i32 : i32
           %572 = arith.index_cast %571 : i32 to index
           %573 = arith.muli %32, %c32_i32 : i32
@@ -305,7 +367,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %614 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %614 {
                 hivm.hir.copy ins(%reshape_142 : tensor<16x2x16x8xf32>) outs(%alloc_118 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
@@ -315,12 +377,12 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %614 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 9
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %614 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %614 {
                 hivm.hir.copy ins(%reshape_142 : tensor<16x2x16x8xf32>) outs(%alloc_120 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
@@ -330,7 +392,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %614 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %652 = arith.addi %601, %c1_i32_127 : i32
               memref.store %652, %21[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -352,387 +414,432 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           %memspacecast_125 = memref.memory_space_cast %alloc_122 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
           %589 = bufferization.to_tensor %memspacecast_125 restrict writable : memref<32x128xf32>
           %590 = arith.cmpi sgt, %30, %c0_i32 : i32
-          %591 = arith.cmpi sgt, %30, %c0_i32 : i32
-          %592 = arith.subf %84, %broadcasted_117 : tensor<32x128xf32>
-          %593 = math.exp2 %592 : tensor<32x128xf32>
-          %594 = linalg.fill ins(%cst_4 : f32) outs(%589 : tensor<32x128xf32>) -> tensor<32x128xf32>
-          %595 = arith.select %590, %589, %594 : tensor<32x128xf32>
-          %596 = linalg.fill ins(%cst_4 : f32) outs(%588 : tensor<32x128xf32>) -> tensor<32x128xf32>
-          %597 = arith.select %591, %588, %596 : tensor<32x128xf32>
-          %598 = arith.mulf %597, %593 : tensor<32x128xf32>
-          %599 = arith.mulf %595, %593 : tensor<32x128xf32>
+          %591 = linalg.fill ins(%cst_4 : f32) outs(%589 : tensor<32x128xf32>) -> tensor<32x128xf32>
+          %592 = arith.select %590, %589, %591 : tensor<32x128xf32>
+          %593 = arith.cmpi sgt, %30, %c0_i32 : i32
+          %594 = linalg.fill ins(%cst_4 : f32) outs(%588 : tensor<32x128xf32>) -> tensor<32x128xf32>
+          %595 = arith.select %593, %588, %594 : tensor<32x128xf32>
+          %596 = arith.subf %84, %broadcasted_117 : tensor<32x128xf32>
+          %597 = math.exp2 %596 : tensor<32x128xf32>
+          %598 = arith.mulf %592, %597 : tensor<32x128xf32>
+          %599 = arith.mulf %595, %597 : tensor<32x128xf32>
           scf.yield %598, %599 : tensor<32x128xf32>, tensor<32x128xf32>
         } else {
           scf.yield %24, %24 : tensor<32x128xf32>, tensor<32x128xf32>
         }
-        %100 = tensor.empty() : tensor<32xi32>
-        %101 = linalg.generic {indexing_maps = [#map], iterator_types = ["parallel"]} outs(%100 : tensor<32xi32>) attrs =  {tt.from_make_range, tt.make_range_offset = 0 : index, tt.make_range_size = 32 : index} {
+        %144 = tensor.empty() : tensor<32xi32>
+        %145 = linalg.generic {indexing_maps = [#map], iterator_types = ["parallel"]} outs(%144 : tensor<32xi32>) attrs =  {tt.from_make_range, tt.make_range_offset = 0 : index, tt.make_range_size = 32 : index} {
         ^bb0(%out: i32):
           %571 = linalg.index 0 : index
           %572 = arith.index_cast %571 : index to i32
           linalg.yield %572 : i32
         } -> tensor<32xi32>
-        %102 = arith.divsi %arg22, %c32_i32 : i32
-        %103 = arith.remsi %arg22, %c32_i32 : i32
-        %104 = arith.divsi %arg20, %c2_i32 : i32
-        %105 = arith.remsi %arg20, %c2_i32 : i32
-        %106 = arith.muli %102, %arg16 : i32
-        %107 = arith.muli %arg21, %c64_i32 : i32
-        %108 = arith.muli %105, %c32_i32 : i32
-        %109 = arith.addi %107, %108 : i32
-        %110 = arith.index_cast %109 : i32 to index
-        %111 = arith.muli %104, %c128_i32 : i32
-        %112 = arith.index_cast %111 : i32 to index
-        %113 = arith.muli %106, %c32_i32 : i32
-        %114 = arith.addi %113, %103 : i32
-        %115 = arith.muli %114, %c128_i32 : i32
-        %116 = arith.index_cast %115 : i32 to index
-        %117 = arith.index_cast %arg16 : i32 to index
-        %118 = arith.maxsi %109, %c0_i32 : i32
-        %119 = arith.index_cast %118 : i32 to index
-        %120 = arith.maxsi %111, %c0_i32 : i32
-        %121 = arith.index_cast %120 : i32 to index
-        %122 = arith.muli %119, %c4096 : index
-        %123 = arith.addi %116, %122 : index
-        %124 = arith.addi %123, %121 : index
-        %125 = arith.cmpi sge, %110, %c0 : index
-        %126 = arith.subi %117, %119 : index
-        %127 = arith.maxsi %126, %c0 : index
-        %128 = arith.minsi %127, %c32 : index
-        %129 = arith.select %125, %128, %c0 : index
-        %130 = arith.cmpi ult, %112, %c128 : index
-        %131 = arith.select %130, %c128, %c0 : index
-        %132 = arith.cmpi slt, %129, %c32 : index
-        %133 = arith.cmpi slt, %131, %c128 : index
-        %134 = arith.ori %132, %133 : i1
-        %reinterpret_cast_11 = memref.reinterpret_cast %arg2 to offset: [%124], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
-        %135 = arith.divsi %arg22, %c32_i32 : i32
-        %136 = arith.remsi %arg22, %c32_i32 : i32
-        %137 = arith.divsi %arg20, %c2_i32 : i32
-        %138 = arith.remsi %arg20, %c2_i32 : i32
-        %139 = arith.muli %135, %arg16 : i32
-        %140 = arith.muli %arg21, %c64_i32 : i32
-        %141 = arith.muli %138, %c32_i32 : i32
-        %142 = arith.addi %140, %141 : i32
-        %143 = arith.index_cast %142 : i32 to index
-        %144 = arith.muli %137, %c128_i32 : i32
-        %145 = arith.index_cast %144 : i32 to index
-        %146 = arith.muli %139, %c32_i32 : i32
-        %147 = arith.addi %146, %136 : i32
-        %148 = arith.muli %147, %c128_i32 : i32
-        %149 = arith.index_cast %148 : i32 to index
-        %150 = arith.index_cast %arg16 : i32 to index
-        %151 = arith.maxsi %142, %c0_i32 : i32
-        %152 = arith.index_cast %151 : i32 to index
-        %153 = arith.maxsi %144, %c0_i32 : i32
+        %146 = arith.divsi %arg22, %c32_i32 : i32
+        %147 = arith.remsi %arg22, %c32_i32 : i32
+        %148 = arith.divsi %arg20, %c2_i32 : i32
+        %149 = arith.remsi %arg20, %c2_i32 : i32
+        %150 = arith.muli %146, %arg16 : i32
+        %151 = arith.muli %arg21, %c64_i32 : i32
+        %152 = arith.muli %149, %c32_i32 : i32
+        %153 = arith.addi %151, %152 : i32
         %154 = arith.index_cast %153 : i32 to index
-        %155 = arith.muli %152, %c4096 : index
-        %156 = arith.addi %149, %155 : index
-        %157 = arith.addi %156, %154 : index
-        %158 = arith.cmpi sge, %143, %c0 : index
-        %159 = arith.subi %150, %152 : index
-        %160 = arith.maxsi %159, %c0 : index
-        %161 = arith.minsi %160, %c32 : index
-        %162 = arith.select %158, %161, %c0 : index
-        %163 = arith.cmpi ult, %145, %c128 : index
-        %164 = arith.select %163, %c128, %c0 : index
-        %165 = arith.cmpi slt, %162, %c32 : index
-        %166 = arith.cmpi slt, %164, %c128 : index
-        %167 = arith.ori %165, %166 : i1
-        %reinterpret_cast_12 = memref.reinterpret_cast %arg3 to offset: [%157], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
-        %alloc_13 = memref.alloc() : memref<32x128xbf16>
-        annotation.mark %alloc_13 : memref<32x128xbf16>
-        scf.if %134 {
-          linalg.fill ins(%cst_3 : bf16) outs(%alloc_13 : memref<32x128xbf16>)
+        %155 = arith.muli %148, %c128_i32 : i32
+        %156 = arith.index_cast %155 : i32 to index
+        %157 = arith.muli %150, %c32_i32 : i32
+        %158 = arith.addi %157, %147 : i32
+        %159 = arith.muli %158, %c128_i32 : i32
+        %160 = arith.index_cast %159 : i32 to index
+        %161 = arith.index_cast %arg16 : i32 to index
+        %162 = arith.maxsi %153, %c0_i32 : i32
+        %163 = arith.index_cast %162 : i32 to index
+        %164 = arith.maxsi %155, %c0_i32 : i32
+        %165 = arith.index_cast %164 : i32 to index
+        %166 = arith.muli %163, %c4096 : index
+        %167 = arith.addi %160, %166 : index
+        %168 = arith.addi %167, %165 : index
+        %169 = arith.cmpi sge, %154, %c0 : index
+        %170 = arith.subi %161, %163 : index
+        %171 = arith.maxsi %170, %c0 : index
+        %172 = arith.minsi %171, %c32 : index
+        %173 = arith.select %169, %172, %c0 : index
+        %174 = arith.cmpi ult, %156, %c128 : index
+        %175 = arith.select %174, %c128, %c0 : index
+        %176 = arith.cmpi slt, %173, %c32 : index
+        %177 = arith.cmpi slt, %175, %c128 : index
+        %178 = arith.ori %176, %177 : i1
+        %reinterpret_cast_19 = memref.reinterpret_cast %arg3 to offset: [%168], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
+        %alloc_20 = memref.alloc() : memref<32x128xbf16>
+        annotation.mark %alloc_20 : memref<32x128xbf16>
+        scf.if %178 {
+          linalg.fill ins(%cst_3 : bf16) outs(%alloc_20 : memref<32x128xbf16>)
         } {hivm.unlikely_condition}
-        %subview_14 = memref.subview %reinterpret_cast_11[0, 0] [%129, %131] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
-        %subview_15 = memref.subview %alloc_13[0, 0] [%129, %131] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
-        memref.copy %subview_14, %subview_15 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
-        %168 = bufferization.to_tensor %alloc_13 restrict writable : memref<32x128xbf16>
-        %alloc_16 = memref.alloc() : memref<32x128xbf16>
-        annotation.mark %alloc_16 : memref<32x128xbf16>
-        scf.if %167 {
-          linalg.fill ins(%cst_3 : bf16) outs(%alloc_16 : memref<32x128xbf16>)
-        } {hivm.unlikely_condition}
-        %subview_17 = memref.subview %reinterpret_cast_12[0, 0] [%162, %164] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
-        %subview_18 = memref.subview %alloc_16[0, 0] [%162, %164] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
-        memref.copy %subview_17, %subview_18 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
-        %169 = bufferization.to_tensor %alloc_16 restrict writable : memref<32x128xbf16>
-        %170 = arith.divsi %arg22, %c32_i32 : i32
-        %171 = arith.remsi %arg22, %c32_i32 : i32
-        %172 = arith.remsi %arg20, %c2_i32 : i32
-        %173 = arith.muli %170, %arg16 : i32
-        %174 = arith.muli %arg21, %c64_i32 : i32
-        %175 = arith.muli %172, %c32_i32 : i32
-        %176 = arith.index_cast %175 : i32 to index
-        %177 = arith.addi %174, %175 : i32
-        %178 = arith.index_cast %177 : i32 to index
-        %179 = arith.muli %173, %c32_i32 : i32
-        %180 = arith.addi %179, %171 : i32
-        %181 = arith.muli %180, %c64_i32 : i32
-        %182 = arith.index_cast %181 : i32 to index
-        %183 = arith.index_cast %arg16 : i32 to index
-        %184 = arith.maxsi %177, %c0_i32 : i32
-        %185 = arith.index_cast %184 : i32 to index
-        %186 = arith.cmpi sge, %178, %c0 : index
-        %187 = arith.subi %183, %185 : index
-        %188 = arith.maxsi %187, %c0 : index
-        %189 = arith.minsi %188, %c32 : index
-        %190 = arith.select %186, %189, %c0 : index
-        %191 = arith.cmpi slt, %190, %c32 : index
-        %192 = arith.maxsi %175, %c0_i32 : i32
+        %subview_21 = memref.subview %reinterpret_cast_19[0, 0] [%173, %175] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
+        %subview_22 = memref.subview %alloc_20[0, 0] [%173, %175] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
+        memref.copy %subview_21, %subview_22 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
+        %179 = bufferization.to_tensor %alloc_20 restrict writable : memref<32x128xbf16>
+        %180 = arith.subi %arg16, %35 : i32
+        %181 = arith.subi %180, %c1_i32 : i32
+        %182 = arith.minsi %181, %c16_i32 : i32
+        %183 = arith.trunci %182 : i32 to i16
+        %184 = tensor.empty() : tensor<1x128xi16>
+        %185 = linalg.fill ins(%183 : i16) outs(%184 : tensor<1x128xi16>) -> tensor<1x128xi16>
+        %186 = func.call @triton_gather(%84, %185, %c0_i32) : (tensor<32x128xf32>, tensor<1x128xi16>, i32) -> tensor<1x128xf32>
+        %187 = arith.divsi %arg22, %c32_i32 : i32
+        %188 = arith.remsi %arg22, %c32_i32 : i32
+        %189 = arith.remsi %arg20, %c2_i32 : i32
+        %190 = arith.muli %187, %arg16 : i32
+        %191 = arith.muli %arg21, %c64_i32 : i32
+        %192 = arith.muli %189, %c32_i32 : i32
         %193 = arith.index_cast %192 : i32 to index
-        %194 = arith.muli %185, %c2048 : index
-        %195 = arith.addi %182, %194 : index
-        %196 = arith.addi %195, %193 : index
-        %reinterpret_cast_19 = memref.reinterpret_cast %arg7 to offset: [%196], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
-        %197 = arith.divsi %arg22, %c32_i32 : i32
-        %198 = arith.remsi %arg22, %c32_i32 : i32
-        %199 = arith.remsi %arg20, %c2_i32 : i32
-        %200 = arith.muli %197, %arg16 : i32
-        %201 = arith.muli %arg21, %c64_i32 : i32
-        %202 = arith.muli %199, %c32_i32 : i32
-        %203 = arith.index_cast %202 : i32 to index
-        %204 = arith.addi %201, %202 : i32
-        %205 = arith.index_cast %204 : i32 to index
-        %206 = arith.muli %200, %c32_i32 : i32
-        %207 = arith.addi %206, %198 : i32
-        %208 = arith.muli %207, %c64_i32 : i32
-        %209 = arith.index_cast %208 : i32 to index
-        %210 = arith.index_cast %arg16 : i32 to index
-        %211 = arith.maxsi %204, %c0_i32 : i32
-        %212 = arith.index_cast %211 : i32 to index
-        %213 = arith.cmpi sge, %205, %c0 : index
-        %214 = arith.subi %210, %212 : index
-        %215 = arith.maxsi %214, %c0 : index
-        %216 = arith.minsi %215, %c32 : index
-        %217 = arith.select %213, %216, %c0 : index
-        %218 = arith.cmpi slt, %217, %c32 : index
-        %219 = arith.maxsi %202, %c0_i32 : i32
-        %220 = arith.index_cast %219 : i32 to index
-        %221 = arith.muli %212, %c2048 : index
-        %222 = arith.addi %209, %221 : index
-        %223 = arith.addi %222, %220 : index
-        %reinterpret_cast_20 = memref.reinterpret_cast %arg6 to offset: [%223], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
-        %alloc_21 = memref.alloc() : memref<32x32xf32>
-        annotation.mark %alloc_21 : memref<32x32xf32>
-        %224 = arith.cmpi ult, %176, %c64 : index
-        %225 = arith.select %224, %c32, %c0 : index
-        %226 = arith.cmpi slt, %225, %c32 : index
-        %227 = arith.ori %191, %226 : i1
-        scf.if %227 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_21 : memref<32x32xf32>)
-        } {hivm.unlikely_condition}
-        %subview_22 = memref.subview %reinterpret_cast_19[0, 0] [%190, %225] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
-        %subview_23 = memref.subview %alloc_21[0, 0] [%190, %225] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
-        memref.copy %subview_22, %subview_23 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
-        %228 = bufferization.to_tensor %alloc_21 restrict writable : memref<32x32xf32>
+        %194 = arith.addi %191, %192 : i32
+        %195 = arith.index_cast %194 : i32 to index
+        %196 = arith.muli %190, %c32_i32 : i32
+        %197 = arith.addi %196, %188 : i32
+        %198 = arith.muli %197, %c64_i32 : i32
+        %199 = arith.index_cast %198 : i32 to index
+        %200 = arith.index_cast %arg16 : i32 to index
+        %201 = arith.maxsi %194, %c0_i32 : i32
+        %202 = arith.index_cast %201 : i32 to index
+        %203 = arith.cmpi sge, %195, %c0 : index
+        %204 = arith.subi %200, %202 : index
+        %205 = arith.maxsi %204, %c0 : index
+        %206 = arith.minsi %205, %c32 : index
+        %207 = arith.select %203, %206, %c0 : index
+        %208 = arith.cmpi slt, %207, %c32 : index
+        %209 = arith.maxsi %192, %c0_i32 : i32
+        %210 = arith.index_cast %209 : i32 to index
+        %211 = arith.muli %202, %c2048 : index
+        %212 = arith.addi %199, %211 : index
+        %213 = arith.addi %212, %210 : index
+        %reinterpret_cast_23 = memref.reinterpret_cast %arg6 to offset: [%213], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
         %alloc_24 = memref.alloc() : memref<32x32xf32>
         annotation.mark %alloc_24 : memref<32x32xf32>
-        %229 = arith.cmpi ult, %203, %c64 : index
-        %230 = arith.select %229, %c32, %c0 : index
-        %231 = arith.cmpi slt, %230, %c32 : index
-        %232 = arith.ori %218, %231 : i1
-        scf.if %232 {
+        %214 = arith.cmpi ult, %193, %c64 : index
+        %215 = arith.select %214, %c32, %c0 : index
+        %216 = arith.cmpi slt, %215, %c32 : index
+        %217 = arith.ori %208, %216 : i1
+        scf.if %217 {
           linalg.fill ins(%cst_4 : f32) outs(%alloc_24 : memref<32x32xf32>)
         } {hivm.unlikely_condition}
-        %subview_25 = memref.subview %reinterpret_cast_20[0, 0] [%217, %230] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
-        %subview_26 = memref.subview %alloc_24[0, 0] [%217, %230] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
+        %subview_25 = memref.subview %reinterpret_cast_23[0, 0] [%207, %215] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
+        %subview_26 = memref.subview %alloc_24[0, 0] [%207, %215] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
         memref.copy %subview_25, %subview_26 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
-        %233 = bufferization.to_tensor %alloc_24 restrict writable : memref<32x32xf32>
-        %expanded = tensor.expand_shape %101 [[0, 1]] output_shape [1, 32] : tensor<32xi32> into tensor<1x32xi32>
-        %234 = tensor.empty() : tensor<32x32xi32>
-        %broadcasted = linalg.broadcast ins(%101 : tensor<32xi32>) outs(%234 : tensor<32x32xi32>) dimensions = [1] 
-        %broadcasted_27 = linalg.broadcast ins(%101 : tensor<32xi32>) outs(%234 : tensor<32x32xi32>) dimensions = [0] 
-        %235 = arith.cmpi sge, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
-        %236 = tensor.empty() : tensor<1x32xi32>
-        %237 = linalg.fill ins(%35 : i32) outs(%236 : tensor<1x32xi32>) -> tensor<1x32xi32>
-        %238 = arith.addi %237, %expanded : tensor<1x32xi32>
-        %239 = linalg.fill ins(%arg16 : i32) outs(%236 : tensor<1x32xi32>) -> tensor<1x32xi32>
-        %240 = arith.cmpi slt, %238, %239 : tensor<1x32xi32>
-        %241 = tensor.empty() : tensor<32x32xi1>
-        %collapsed = tensor.collapse_shape %240 [[0, 1]] : tensor<1x32xi1> into tensor<32xi1>
-        %broadcasted_28 = linalg.broadcast ins(%collapsed : tensor<32xi1>) outs(%241 : tensor<32x32xi1>) dimensions = [0] 
-        %242 = arith.andi %235, %broadcasted_28 : tensor<32x32xi1>
-        %243 = arith.select %242, %228, %26 : tensor<32x32xi1>, tensor<32x32xf32>
-        %244 = arith.select %242, %233, %26 : tensor<32x32xi1>, tensor<32x32xf32>
-        %collapsed_29 = tensor.collapse_shape %98 [[0, 1]] : tensor<1x128xf32> into tensor<128xf32>
+        %218 = bufferization.to_tensor %alloc_24 restrict writable : memref<32x32xf32>
+        %expanded = tensor.expand_shape %145 [[0, 1]] output_shape [1, 32] : tensor<32xi32> into tensor<1x32xi32>
+        %219 = tensor.empty() : tensor<32x32xi32>
+        %broadcasted = linalg.broadcast ins(%145 : tensor<32xi32>) outs(%219 : tensor<32x32xi32>) dimensions = [1] 
+        %broadcasted_27 = linalg.broadcast ins(%145 : tensor<32xi32>) outs(%219 : tensor<32x32xi32>) dimensions = [0] 
+        %220 = arith.cmpi sge, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
+        %221 = tensor.empty() : tensor<1x32xi32>
+        %222 = linalg.fill ins(%35 : i32) outs(%221 : tensor<1x32xi32>) -> tensor<1x32xi32>
+        %223 = arith.addi %222, %expanded : tensor<1x32xi32>
+        %224 = linalg.fill ins(%arg16 : i32) outs(%221 : tensor<1x32xi32>) -> tensor<1x32xi32>
+        %225 = arith.cmpi slt, %223, %224 : tensor<1x32xi32>
+        %226 = tensor.empty() : tensor<32x32xi1>
+        %collapsed = tensor.collapse_shape %225 [[0, 1]] : tensor<1x32xi1> into tensor<32xi1>
+        %broadcasted_28 = linalg.broadcast ins(%collapsed : tensor<32xi1>) outs(%226 : tensor<32x32xi1>) dimensions = [0] 
+        %227 = arith.andi %220, %broadcasted_28 : tensor<32x32xi1>
+        %228 = arith.select %227, %218, %26 : tensor<32x32xi1>, tensor<32x32xf32>
+        %collapsed_29 = tensor.collapse_shape %186 [[0, 1]] : tensor<1x128xf32> into tensor<128xf32>
         %broadcasted_30 = linalg.broadcast ins(%collapsed_29 : tensor<128xf32>) outs(%23 : tensor<32x128xf32>) dimensions = [0] 
-        %245 = arith.subf %84, %broadcasted_30 : tensor<32x128xf32>
-        %246 = arith.addi %36, %c32 : index
-        %247 = arith.maxsi %36, %45 : index
-        %248 = arith.minsi %246, %247 : index
-        %249 = arith.subi %248, %36 : index
-        %250 = arith.subi %c32, %249 : index
-        %extracted_slice = tensor.extract_slice %24[%249, 0] [%250, 128] [1, 1] : tensor<32x128xf32> to tensor<?x128xf32>
-        %inserted_slice = tensor.insert_slice %extracted_slice into %245[%249, 0] [%250, 128] [1, 1] : tensor<?x128xf32> into tensor<32x128xf32>
-        %251 = math.exp2 %inserted_slice : tensor<32x128xf32>
-        %252 = arith.subf %24, %inserted_slice : tensor<32x128xf32>
-        %253 = math.exp2 %252 : tensor<32x128xf32>
-        %254 = arith.extf %169 : tensor<32x128xbf16> to tensor<32x128xf32>
-        %255 = arith.mulf %254, %253 : tensor<32x128xf32>
-        %reshape = tensor.reshape %244(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
-        %256 = tensor.empty() : tensor<4x32x8xf32>
-        %transposed = linalg.transpose ins(%reshape : tensor<32x4x8xf32>) outs(%256 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
+        %229 = arith.subf %84, %broadcasted_30 : tensor<32x128xf32>
+        %230 = arith.addi %36, %c32 : index
+        %231 = arith.maxsi %36, %45 : index
+        %232 = arith.minsi %230, %231 : index
+        %233 = arith.subi %232, %36 : index
+        %234 = arith.subi %c32, %233 : index
+        %extracted_slice = tensor.extract_slice %24[%233, 0] [%234, 128] [1, 1] : tensor<32x128xf32> to tensor<?x128xf32>
+        %inserted_slice = tensor.insert_slice %extracted_slice into %229[%233, 0] [%234, 128] [1, 1] : tensor<?x128xf32> into tensor<32x128xf32>
+        %235 = arith.subf %24, %inserted_slice : tensor<32x128xf32>
+        %236 = math.exp2 %235 : tensor<32x128xf32>
+        %237 = arith.extf %179 : tensor<32x128xbf16> to tensor<32x128xf32>
+        %238 = arith.mulf %237, %236 : tensor<32x128xf32>
+        %reshape = tensor.reshape %228(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
+        %239 = tensor.empty() : tensor<4x32x8xf32>
+        %transposed = linalg.transpose ins(%reshape : tensor<32x4x8xf32>) outs(%239 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
         %reshape_31 = tensor.reshape %transposed(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
-        %reshape_32 = tensor.reshape %255(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
-        %257 = tensor.empty() : tensor<16x32x8xf32>
-        %transposed_33 = linalg.transpose ins(%reshape_32 : tensor<32x16x8xf32>) outs(%257 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_32 = tensor.reshape %238(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
+        %240 = tensor.empty() : tensor<16x32x8xf32>
+        %transposed_33 = linalg.transpose ins(%reshape_32 : tensor<32x16x8xf32>) outs(%240 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
         %reshape_34 = tensor.reshape %transposed_33(%cst_1) : (tensor<16x32x8xf32>, tensor<4xi64>) -> tensor<16x2x16x8xf32>
-        %reshape_35 = tensor.reshape %243(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
-        %258 = tensor.empty() : tensor<4x32x8xf32>
-        %transposed_36 = linalg.transpose ins(%reshape_35 : tensor<32x4x8xf32>) outs(%258 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
-        %reshape_37 = tensor.reshape %transposed_36(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
-        %alloc_38 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_38 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<2>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_31 : tensor<4x2x16x8xf32>) outs(%alloc_38 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
+        %alloc_35 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_35 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<2>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_31 : tensor<4x2x16x8xf32>) outs(%alloc_35 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
         hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 6
-        %alloc_39 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_39 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<3>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_34 : tensor<16x2x16x8xf32>) outs(%alloc_39 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
+        %alloc_36 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_36 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<3>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_34 : tensor<16x2x16x8xf32>) outs(%alloc_36 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
         hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 7
-        %alloc_40 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_40 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<4>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_37 : tensor<4x2x16x8xf32>) outs(%alloc_40 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
-        %alloc_41 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_41 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<5>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_34 : tensor<16x2x16x8xf32>) outs(%alloc_41 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
-        %alloc_42 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
-        annotation.mark %alloc_42 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<14>} : memref<32x128xf32, #hivm.address_space<ub>>
-        %alloc_43 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
-        annotation.mark %alloc_43 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<15>} : memref<32x128xf32, #hivm.address_space<ub>>
-        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 8
-        %memspacecast = memref.memory_space_cast %alloc_43 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
-        %259 = bufferization.to_tensor %memspacecast restrict writable : memref<32x128xf32>
-        %memspacecast_44 = memref.memory_space_cast %alloc_42 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
-        %260 = bufferization.to_tensor %memspacecast_44 restrict writable : memref<32x128xf32>
-        %261 = arith.mulf %260, %251 : tensor<32x128xf32>
-        %262 = arith.addf %99#0, %261 : tensor<32x128xf32>
-        %263 = arith.mulf %259, %251 : tensor<32x128xf32>
-        %264 = arith.addf %99#1, %263 : tensor<32x128xf32>
-        %265 = arith.mulf %264, %254 : tensor<32x128xf32>
-        %266 = tensor.empty() : tensor<32xf32>
-        %267 = linalg.fill ins(%cst_4 : f32) outs(%266 : tensor<32xf32>) -> tensor<32xf32>
-        %reduced = linalg.reduce ins(%265 : tensor<32x128xf32>) outs(%267 : tensor<32xf32>) dimensions = [1] 
+        %alloc_37 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_37 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<4>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_34 : tensor<16x2x16x8xf32>) outs(%alloc_37 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
+        %241 = arith.divsi %arg22, %c32_i32 : i32
+        %242 = arith.remsi %arg22, %c32_i32 : i32
+        %243 = arith.remsi %arg20, %c2_i32 : i32
+        %244 = arith.muli %241, %arg16 : i32
+        %245 = arith.muli %arg21, %c64_i32 : i32
+        %246 = arith.muli %243, %c32_i32 : i32
+        %247 = arith.index_cast %246 : i32 to index
+        %248 = arith.addi %245, %246 : i32
+        %249 = arith.index_cast %248 : i32 to index
+        %250 = arith.muli %244, %c32_i32 : i32
+        %251 = arith.addi %250, %242 : i32
+        %252 = arith.muli %251, %c64_i32 : i32
+        %253 = arith.index_cast %252 : i32 to index
+        %254 = arith.index_cast %arg16 : i32 to index
+        %255 = arith.maxsi %248, %c0_i32 : i32
+        %256 = arith.index_cast %255 : i32 to index
+        %257 = arith.cmpi sge, %249, %c0 : index
+        %258 = arith.subi %254, %256 : index
+        %259 = arith.maxsi %258, %c0 : index
+        %260 = arith.minsi %259, %c32 : index
+        %261 = arith.select %257, %260, %c0 : index
+        %262 = arith.cmpi slt, %261, %c32 : index
+        %263 = arith.maxsi %246, %c0_i32 : i32
+        %264 = arith.index_cast %263 : i32 to index
+        %265 = arith.muli %256, %c2048 : index
+        %266 = arith.addi %253, %265 : index
+        %267 = arith.addi %266, %264 : index
+        %reinterpret_cast_38 = memref.reinterpret_cast %arg7 to offset: [%267], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
+        %alloc_39 = memref.alloc() : memref<32x32xf32>
+        annotation.mark %alloc_39 : memref<32x32xf32>
+        %268 = arith.cmpi ult, %247, %c64 : index
+        %269 = arith.select %268, %c32, %c0 : index
+        %270 = arith.cmpi slt, %269, %c32 : index
+        %271 = arith.ori %262, %270 : i1
+        scf.if %271 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_39 : memref<32x32xf32>)
+        } {hivm.unlikely_condition}
+        %subview_40 = memref.subview %reinterpret_cast_38[0, 0] [%261, %269] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
+        %subview_41 = memref.subview %alloc_39[0, 0] [%261, %269] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
+        memref.copy %subview_40, %subview_41 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
+        %272 = bufferization.to_tensor %alloc_39 restrict writable : memref<32x32xf32>
+        %273 = arith.select %227, %272, %26 : tensor<32x32xi1>, tensor<32x32xf32>
+        %reshape_42 = tensor.reshape %273(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
+        %274 = tensor.empty() : tensor<4x32x8xf32>
+        %transposed_43 = linalg.transpose ins(%reshape_42 : tensor<32x4x8xf32>) outs(%274 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_44 = tensor.reshape %transposed_43(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
+        %alloc_45 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_45 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<5>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_44 : tensor<4x2x16x8xf32>) outs(%alloc_45 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 8
+        %alloc_46 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
+        annotation.mark %alloc_46 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<14>} : memref<32x128xf32, #hivm.address_space<ub>>
+        %275 = math.exp2 %inserted_slice : tensor<32x128xf32>
+        %276 = arith.divsi %arg22, %c32_i32 : i32
+        %277 = arith.remsi %arg22, %c32_i32 : i32
+        %278 = arith.divsi %arg20, %c2_i32 : i32
+        %279 = arith.remsi %arg20, %c2_i32 : i32
+        %280 = arith.muli %276, %arg16 : i32
+        %281 = arith.muli %arg21, %c64_i32 : i32
+        %282 = arith.muli %279, %c32_i32 : i32
+        %283 = arith.addi %281, %282 : i32
+        %284 = arith.index_cast %283 : i32 to index
+        %285 = arith.muli %278, %c128_i32 : i32
+        %286 = arith.index_cast %285 : i32 to index
+        %287 = arith.muli %280, %c32_i32 : i32
+        %288 = arith.addi %287, %277 : i32
+        %289 = arith.muli %288, %c128_i32 : i32
+        %290 = arith.index_cast %289 : i32 to index
+        %291 = arith.index_cast %arg16 : i32 to index
+        %292 = arith.maxsi %283, %c0_i32 : i32
+        %293 = arith.index_cast %292 : i32 to index
+        %294 = arith.maxsi %285, %c0_i32 : i32
+        %295 = arith.index_cast %294 : i32 to index
+        %296 = arith.muli %293, %c4096 : index
+        %297 = arith.addi %290, %296 : index
+        %298 = arith.addi %297, %295 : index
+        %299 = arith.cmpi sge, %284, %c0 : index
+        %300 = arith.subi %291, %293 : index
+        %301 = arith.maxsi %300, %c0 : index
+        %302 = arith.minsi %301, %c32 : index
+        %303 = arith.select %299, %302, %c0 : index
+        %304 = arith.cmpi ult, %286, %c128 : index
+        %305 = arith.select %304, %c128, %c0 : index
+        %306 = arith.cmpi slt, %303, %c32 : index
+        %307 = arith.cmpi slt, %305, %c128 : index
+        %308 = arith.ori %306, %307 : i1
+        %reinterpret_cast_47 = memref.reinterpret_cast %arg2 to offset: [%298], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
+        %subview_48 = memref.subview %reinterpret_cast_47[0, 0] [%303, %305] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
+        %alloc_49 = memref.alloc() : memref<32x128xbf16>
+        annotation.mark %alloc_49 : memref<32x128xbf16>
+        scf.if %308 {
+          linalg.fill ins(%cst_3 : bf16) outs(%alloc_49 : memref<32x128xbf16>)
+        } {hivm.unlikely_condition}
+        %subview_50 = memref.subview %alloc_49[0, 0] [%303, %305] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
+        memref.copy %subview_48, %subview_50 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
+        %309 = bufferization.to_tensor %alloc_49 restrict writable : memref<32x128xbf16>
+        %310 = arith.divsi %arg22, %c32_i32 : i32
+        %311 = arith.remsi %arg22, %c32_i32 : i32
+        %312 = arith.remsi %arg20, %c2_i32 : i32
+        %313 = arith.muli %310, %arg16 : i32
+        %314 = arith.muli %arg21, %c64_i32 : i32
+        %315 = arith.muli %312, %c32_i32 : i32
+        %316 = arith.index_cast %315 : i32 to index
+        %317 = arith.addi %314, %315 : i32
+        %318 = arith.index_cast %317 : i32 to index
+        %319 = arith.muli %313, %c32_i32 : i32
+        %320 = arith.addi %319, %311 : i32
+        %321 = arith.muli %320, %c64_i32 : i32
+        %322 = arith.index_cast %321 : i32 to index
+        %323 = arith.index_cast %arg16 : i32 to index
+        %324 = arith.maxsi %317, %c0_i32 : i32
+        %325 = arith.index_cast %324 : i32 to index
+        %326 = arith.cmpi sge, %318, %c0 : index
+        %327 = arith.subi %323, %325 : index
+        %328 = arith.maxsi %327, %c0 : index
+        %329 = arith.minsi %328, %c32 : index
+        %330 = arith.select %326, %329, %c0 : index
+        %331 = arith.cmpi slt, %330, %c32 : index
+        %332 = arith.maxsi %315, %c0_i32 : i32
+        %333 = arith.index_cast %332 : i32 to index
+        %334 = arith.muli %325, %c2048 : index
+        %335 = arith.addi %322, %334 : index
+        %336 = arith.addi %335, %333 : index
+        %reinterpret_cast_51 = memref.reinterpret_cast %arg6 to offset: [%336], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
+        %337 = arith.cmpi ult, %316, %c64 : index
+        %338 = arith.select %337, %c32, %c0 : index
+        %339 = arith.cmpi slt, %338, %c32 : index
+        %340 = arith.ori %331, %339 : i1
+        %subview_52 = memref.subview %reinterpret_cast_51[0, 0] [%330, %338] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
+        %alloc_53 = memref.alloc() : memref<32x32xf32>
+        annotation.mark %alloc_53 : memref<32x32xf32>
+        scf.if %340 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_53 : memref<32x32xf32>)
+        } {hivm.unlikely_condition}
+        %subview_54 = memref.subview %alloc_53[0, 0] [%330, %338] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
+        memref.copy %subview_52, %subview_54 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
+        %341 = bufferization.to_tensor %alloc_53 restrict writable : memref<32x32xf32>
+        %transposed_55 = linalg.transpose ins(%341 : tensor<32x32xf32>) outs(%25 : tensor<32x32xf32>) permutation = [1, 0]  {implicit_load_permute}
+        %342 = arith.cmpi sle, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
+        %343 = arith.select %342, %transposed_55, %26 : tensor<32x32xi1>, tensor<32x32xf32>
+        %344 = arith.extf %309 : tensor<32x128xbf16> to tensor<32x128xf32>
+        %345 = arith.mulf %344, %275 : tensor<32x128xf32>
+        %reshape_56 = tensor.reshape %343(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
+        %346 = tensor.empty() : tensor<4x32x8xf32>
+        %transposed_57 = linalg.transpose ins(%reshape_56 : tensor<32x4x8xf32>) outs(%346 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_58 = tensor.reshape %transposed_57(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
+        %reshape_59 = tensor.reshape %345(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
+        %347 = tensor.empty() : tensor<16x32x8xf32>
+        %transposed_60 = linalg.transpose ins(%reshape_59 : tensor<32x16x8xf32>) outs(%347 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_61 = tensor.reshape %transposed_60(%cst_1) : (tensor<16x32x8xf32>, tensor<4xi64>) -> tensor<16x2x16x8xf32>
+        %alloc_62 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_62 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<8>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_58 : tensor<4x2x16x8xf32>) outs(%alloc_62 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
+        %alloc_63 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_63 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<9>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.copy ins(%reshape_61 : tensor<16x2x16x8xf32>) outs(%alloc_63 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 9
+        %memspacecast = memref.memory_space_cast %alloc_46 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
+        %348 = bufferization.to_tensor %memspacecast restrict writable : memref<32x128xf32>
+        %349 = arith.mulf %348, %275 : tensor<32x128xf32>
+        %350 = arith.addf %143#0, %349 : tensor<32x128xf32>
+        %alloc_64 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
+        annotation.mark %alloc_64 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<15>} : memref<32x128xf32, #hivm.address_space<ub>>
+        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 9
+        %memspacecast_65 = memref.memory_space_cast %alloc_64 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
+        %351 = bufferization.to_tensor %memspacecast_65 restrict writable : memref<32x128xf32>
+        %352 = arith.mulf %351, %275 : tensor<32x128xf32>
+        %353 = arith.addf %143#1, %352 : tensor<32x128xf32>
+        %354 = arith.mulf %353, %237 : tensor<32x128xf32>
+        %355 = tensor.empty() : tensor<32xf32>
+        %356 = linalg.fill ins(%cst_4 : f32) outs(%355 : tensor<32xf32>) -> tensor<32xf32>
+        %reduced = linalg.reduce ins(%354 : tensor<32x128xf32>) outs(%356 : tensor<32xf32>) dimensions = [1] 
           (%in: f32, %init: f32) {
             %571 = arith.addf %in, %init : f32
             linalg.yield %571 : f32
           }
-        %268 = arith.divsi %arg22, %c32_i32 : i32
-        %269 = arith.remsi %arg22, %c32_i32 : i32
-        %270 = arith.remsi %arg20, %c2_i32 : i32
-        %271 = arith.muli %268, %arg16 : i32
-        %272 = arith.muli %arg21, %c64_i32 : i32
-        %273 = arith.muli %270, %c32_i32 : i32
-        %274 = arith.addi %272, %273 : i32
-        %275 = arith.index_cast %274 : i32 to index
-        %276 = arith.muli %271, %c32_i32 : i32
-        %277 = arith.addi %276, %269 : i32
-        %278 = arith.index_cast %277 : i32 to index
-        %279 = arith.index_cast %arg16 : i32 to index
-        %280 = arith.maxsi %274, %c0_i32 : i32
-        %281 = arith.index_cast %280 : i32 to index
-        %282 = arith.cmpi sge, %275, %c0 : index
-        %283 = arith.subi %279, %281 : index
-        %284 = arith.maxsi %283, %c0 : index
-        %285 = arith.minsi %284, %c32 : index
-        %286 = arith.select %282, %285, %c0 : index
-        %287 = arith.cmpi slt, %286, %c32 : index
-        %288 = arith.muli %281, %c32 : index
-        %289 = arith.addi %278, %288 : index
-        %reinterpret_cast_45 = memref.reinterpret_cast %arg5 to offset: [%289], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
-        %alloc_46 = memref.alloc() : memref<32xf32>
-        annotation.mark %alloc_46 : memref<32xf32>
-        scf.if %287 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_46 : memref<32xf32>)
+        %broadcasted_66 = linalg.broadcast ins(%108 : tensor<32xf32>) outs(%23 : tensor<32x128xf32>) dimensions = [1] 
+        %357 = arith.mulf %353, %broadcasted_66 : tensor<32x128xf32>
+        %358 = arith.muli %29, %c128_i32 : i32
+        %359 = arith.index_cast %358 : i32 to index
+        %360 = arith.muli %32, %c32_i32 : i32
+        %361 = arith.addi %360, %28 : i32
+        %362 = arith.muli %361, %c128_i32 : i32
+        %363 = arith.index_cast %362 : i32 to index
+        %364 = arith.index_cast %arg16 : i32 to index
+        %365 = arith.maxsi %35, %c0_i32 : i32
+        %366 = arith.index_cast %365 : i32 to index
+        %367 = arith.maxsi %358, %c0_i32 : i32
+        %368 = arith.index_cast %367 : i32 to index
+        %369 = arith.cmpi sge, %36, %c0 : index
+        %370 = arith.subi %364, %366 : index
+        %371 = arith.maxsi %370, %c0 : index
+        %372 = arith.minsi %371, %c32 : index
+        %373 = arith.select %369, %372, %c0 : index
+        %374 = arith.cmpi ult, %359, %c128 : index
+        %375 = arith.select %374, %c128, %c0 : index
+        %376 = arith.muli %29, %31 : i32
+        %377 = arith.addi %376, %32 : i32
+        %378 = arith.muli %377, %c32_i32 : i32
+        %379 = arith.addi %378, %28 : i32
+        %380 = arith.index_cast %379 : i32 to index
+        %381 = arith.muli %366, %c4096 : index
+        %382 = arith.addi %363, %381 : index
+        %383 = arith.addi %382, %368 : index
+        %384 = arith.muli %366, %c32 : index
+        %385 = arith.divsi %arg22, %c32_i32 : i32
+        %386 = arith.remsi %arg22, %c32_i32 : i32
+        %387 = arith.divsi %arg20, %c2_i32 : i32
+        %388 = arith.remsi %arg20, %c2_i32 : i32
+        %389 = arith.muli %385, %arg16 : i32
+        %390 = arith.muli %arg21, %c64_i32 : i32
+        %391 = arith.muli %388, %c32_i32 : i32
+        %392 = arith.addi %390, %391 : i32
+        %393 = arith.index_cast %392 : i32 to index
+        %394 = arith.muli %387, %c128_i32 : i32
+        %395 = arith.index_cast %394 : i32 to index
+        %396 = arith.muli %389, %c32_i32 : i32
+        %397 = arith.addi %396, %386 : i32
+        %398 = arith.muli %397, %c128_i32 : i32
+        %399 = arith.index_cast %398 : i32 to index
+        %400 = arith.index_cast %arg16 : i32 to index
+        %401 = arith.maxsi %392, %c0_i32 : i32
+        %402 = arith.index_cast %401 : i32 to index
+        %403 = arith.maxsi %394, %c0_i32 : i32
+        %404 = arith.index_cast %403 : i32 to index
+        %405 = arith.muli %402, %c4096 : index
+        %406 = arith.addi %399, %405 : index
+        %407 = arith.addi %406, %404 : index
+        %408 = arith.cmpi sge, %393, %c0 : index
+        %409 = arith.subi %400, %402 : index
+        %410 = arith.maxsi %409, %c0 : index
+        %411 = arith.minsi %410, %c32 : index
+        %412 = arith.select %408, %411, %c0 : index
+        %413 = arith.cmpi ult, %395, %c128 : index
+        %414 = arith.select %413, %c128, %c0 : index
+        %415 = arith.cmpi slt, %412, %c32 : index
+        %416 = arith.cmpi slt, %414, %c128 : index
+        %417 = arith.ori %415, %416 : i1
+        %reinterpret_cast_67 = memref.reinterpret_cast %arg8 to offset: [%407], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
+        %reinterpret_cast_68 = memref.reinterpret_cast %arg9 to offset: [%383], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
+        %418 = arith.addi %380, %384 : index
+        %reinterpret_cast_69 = memref.reinterpret_cast %arg14 to offset: [%418], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
+        %419 = arith.extf %142 : tensor<32x128xbf16> to tensor<32x128xf32>
+        %420 = arith.mulf %419, %350 : tensor<32x128xf32>
+        %alloc_70 = memref.alloc() : memref<32x128xf32>
+        annotation.mark %alloc_70 : memref<32x128xf32>
+        scf.if %417 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_70 : memref<32x128xf32>)
         } {hivm.unlikely_condition}
-        %subview_47 = memref.subview %reinterpret_cast_45[0] [%286] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
-        %subview_48 = memref.subview %alloc_46[0] [%286] [1] : memref<32xf32> to memref<?xf32, strided<[1]>>
-        memref.copy %subview_47, %subview_48 : memref<?xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[1]>>
-        %290 = bufferization.to_tensor %alloc_46 restrict writable : memref<32xf32>
-        %broadcasted_49 = linalg.broadcast ins(%290 : tensor<32xf32>) outs(%23 : tensor<32x128xf32>) dimensions = [1] 
-        %291 = arith.mulf %264, %broadcasted_49 : tensor<32x128xf32>
-        %292 = arith.muli %29, %c128_i32 : i32
-        %293 = arith.index_cast %292 : i32 to index
-        %294 = arith.muli %32, %c32_i32 : i32
-        %295 = arith.addi %294, %28 : i32
-        %296 = arith.muli %295, %c128_i32 : i32
-        %297 = arith.index_cast %296 : i32 to index
-        %298 = arith.index_cast %arg16 : i32 to index
-        %299 = arith.maxsi %35, %c0_i32 : i32
-        %300 = arith.index_cast %299 : i32 to index
-        %301 = arith.maxsi %292, %c0_i32 : i32
-        %302 = arith.index_cast %301 : i32 to index
-        %303 = arith.cmpi sge, %36, %c0 : index
-        %304 = arith.subi %298, %300 : index
-        %305 = arith.maxsi %304, %c0 : index
-        %306 = arith.minsi %305, %c32 : index
-        %307 = arith.select %303, %306, %c0 : index
-        %308 = arith.cmpi ult, %293, %c128 : index
-        %309 = arith.select %308, %c128, %c0 : index
-        %310 = arith.muli %29, %31 : i32
-        %311 = arith.addi %310, %32 : i32
-        %312 = arith.muli %311, %c32_i32 : i32
-        %313 = arith.addi %312, %28 : i32
-        %314 = arith.index_cast %313 : i32 to index
-        %315 = arith.muli %300, %c4096 : index
-        %316 = arith.addi %297, %315 : index
-        %317 = arith.addi %316, %302 : index
-        %318 = arith.muli %300, %c32 : index
-        %319 = arith.divsi %arg22, %c32_i32 : i32
-        %320 = arith.remsi %arg22, %c32_i32 : i32
-        %321 = arith.divsi %arg20, %c2_i32 : i32
-        %322 = arith.remsi %arg20, %c2_i32 : i32
-        %323 = arith.muli %319, %arg16 : i32
-        %324 = arith.muli %arg21, %c64_i32 : i32
-        %325 = arith.muli %322, %c32_i32 : i32
-        %326 = arith.addi %324, %325 : i32
-        %327 = arith.index_cast %326 : i32 to index
-        %328 = arith.muli %321, %c128_i32 : i32
-        %329 = arith.index_cast %328 : i32 to index
-        %330 = arith.muli %323, %c32_i32 : i32
-        %331 = arith.addi %330, %320 : i32
-        %332 = arith.muli %331, %c128_i32 : i32
-        %333 = arith.index_cast %332 : i32 to index
-        %334 = arith.index_cast %arg16 : i32 to index
-        %335 = arith.maxsi %326, %c0_i32 : i32
-        %336 = arith.index_cast %335 : i32 to index
-        %337 = arith.maxsi %328, %c0_i32 : i32
-        %338 = arith.index_cast %337 : i32 to index
-        %339 = arith.muli %336, %c4096 : index
-        %340 = arith.addi %333, %339 : index
-        %341 = arith.addi %340, %338 : index
-        %342 = arith.cmpi sge, %327, %c0 : index
-        %343 = arith.subi %334, %336 : index
-        %344 = arith.maxsi %343, %c0 : index
-        %345 = arith.minsi %344, %c32 : index
-        %346 = arith.select %342, %345, %c0 : index
-        %347 = arith.cmpi ult, %329, %c128 : index
-        %348 = arith.select %347, %c128, %c0 : index
-        %349 = arith.cmpi slt, %346, %c32 : index
-        %350 = arith.cmpi slt, %348, %c128 : index
-        %351 = arith.ori %349, %350 : i1
-        %reinterpret_cast_50 = memref.reinterpret_cast %arg8 to offset: [%341], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
-        %reinterpret_cast_51 = memref.reinterpret_cast %arg9 to offset: [%317], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
-        %352 = arith.addi %314, %318 : index
-        %reinterpret_cast_52 = memref.reinterpret_cast %arg14 to offset: [%352], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
-        %353 = arith.extf %168 : tensor<32x128xbf16> to tensor<32x128xf32>
-        %alloc_53 = memref.alloc() : memref<32x128xf32>
-        annotation.mark %alloc_53 : memref<32x128xf32>
-        scf.if %351 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_53 : memref<32x128xf32>)
-        } {hivm.unlikely_condition}
-        %subview_54 = memref.subview %reinterpret_cast_50[0, 0] [%346, %348] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
-        %subview_55 = memref.subview %alloc_53[0, 0] [%346, %348] [1, 1] : memref<32x128xf32> to memref<?x?xf32, strided<[128, 1]>>
-        memref.copy %subview_54, %subview_55 : memref<?x?xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[128, 1]>>
-        %354 = bufferization.to_tensor %alloc_53 restrict writable : memref<32x128xf32>
-        %355 = arith.addf %262, %354 : tensor<32x128xf32>
-        %extracted_slice_56 = tensor.extract_slice %355[0, 0] [%307, %309] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
-        %subview_57 = memref.subview %reinterpret_cast_51[0, 0] [%307, %309] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
-        bufferization.materialize_in_destination %extracted_slice_56 in writable %subview_57 : (tensor<?x?xf32>, memref<?x?xf32, strided<[4096, 1], offset: ?>>) -> ()
-        %extracted_slice_58 = tensor.extract_slice %reduced[0] [%307] [1] : tensor<32xf32> to tensor<?xf32>
-        %subview_59 = memref.subview %reinterpret_cast_52[0] [%307] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
-        %356 = scf.if %91 -> (tensor<32x128xf32>) {
+        %subview_71 = memref.subview %reinterpret_cast_67[0, 0] [%412, %414] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
+        %subview_72 = memref.subview %alloc_70[0, 0] [%412, %414] [1, 1] : memref<32x128xf32> to memref<?x?xf32, strided<[128, 1]>>
+        memref.copy %subview_71, %subview_72 : memref<?x?xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[128, 1]>>
+        %421 = bufferization.to_tensor %alloc_70 restrict writable : memref<32x128xf32>
+        %422 = arith.addf %350, %421 : tensor<32x128xf32>
+        %extracted_slice_73 = tensor.extract_slice %422[0, 0] [%373, %375] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
+        %subview_74 = memref.subview %reinterpret_cast_68[0, 0] [%373, %375] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
+        bufferization.materialize_in_destination %extracted_slice_73 in writable %subview_74 : (tensor<?x?xf32>, memref<?x?xf32, strided<[4096, 1], offset: ?>>) -> ()
+        %extracted_slice_75 = tensor.extract_slice %reduced[0] [%373] [1] : tensor<32xf32> to tensor<?xf32>
+        %subview_76 = memref.subview %reinterpret_cast_69[0] [%373] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
+        bufferization.materialize_in_destination %extracted_slice_75 in writable %subview_76 : (tensor<?xf32>, memref<?xf32, strided<[32], offset: ?>>) -> ()
+        %423 = arith.subi %arg16, %33 : i32
+        %424 = arith.addi %423, %c31_i32 : i32
+        %425 = arith.divsi %424, %c32_i32 : i32
+        %426 = arith.minsi %425, %c2_i32 : i32
+        %427 = arith.subi %426, %c1_i32 : i32
+        %428 = arith.cmpi slt, %30, %427 : i32
+        %429 = scf.if %428 -> (tensor<32x128xf32>) {
           %571 = arith.muli %29, %c128_i32 : i32
           %572 = arith.index_cast %571 : i32 to index
           %573 = arith.muli %32, %c32_i32 : i32
@@ -789,10 +896,10 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           %memspacecast_131 = memref.memory_space_cast %alloc_130 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
           %c0_i32_132 = arith.constant 0 : i32
           %593:6 = scf.while (%arg23 = %590, %arg24 = %24, %arg25 = %590, %arg26 = %590, %arg27 = %590, %arg28 = %c0_i32_132) : (i32, tensor<32x128xf32>, i32, i32, i32, i32) -> (i32, tensor<32x128xf32>, i32, i32, i32, i32) {
-            %595 = arith.cmpi slt, %arg25, %89 : i32
-            %596 = arith.cmpi slt, %arg26, %89 : i32
+            %595 = arith.cmpi slt, %arg25, %426 : i32
+            %596 = arith.cmpi slt, %arg26, %426 : i32
             %597 = arith.ori %595, %596 : i1
-            %598 = arith.cmpi slt, %arg27, %89 : i32
+            %598 = arith.cmpi slt, %arg27, %426 : i32
             %599 = arith.ori %597, %598 : i1
             scf.condition(%599) %arg23, %arg24, %arg25, %arg26, %arg27, %arg28 : i32, tensor<32x128xf32>, i32, i32, i32, i32
           } do {
@@ -819,7 +926,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
             %604 = arith.cmpi sle, %603, %c2_i32_136 : i32
             %c3_i32 = arith.constant 3 : i32
             %605 = arith.cmpi slt, %arg28, %c3_i32 : i32
-            %606 = arith.cmpi slt, %arg25, %89 : i32
+            %606 = arith.cmpi slt, %arg25, %426 : i32
             %607 = arith.andi %602, %604 : i1
             %608 = arith.andi %607, %605 : i1
             %609 = arith.andi %608, %606 : i1
@@ -910,7 +1017,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %637 {
                 hivm.hir.copy ins(%reshape_164 : tensor<16x2x16x8xf32>) outs(%alloc_118 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
@@ -920,7 +1027,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 9
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               bufferization.materialize_in_destination %inserted_slice_161 in restrict writable %686 : (tensor<32x128xf32>, memref<32x128xf32>) -> ()
               %690 = arith.addi %596, %c1_i32_134 : i32
@@ -943,7 +1050,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
             %614 = arith.cmpi sle, %613, %c2_i32_141 : i32
             %c0_i32_142 = arith.constant 0 : i32
             %615 = arith.cmpi sgt, %610#0, %c0_i32_142 : i32
-            %616 = arith.cmpi slt, %arg26, %89 : i32
+            %616 = arith.cmpi slt, %arg26, %426 : i32
             %617 = arith.andi %612, %614 : i1
             %618 = arith.andi %617, %615 : i1
             %619 = arith.andi %618, %616 : i1
@@ -1033,7 +1140,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %637 {
                 hivm.hir.copy ins(%reshape_162 : tensor<16x2x16x8xf32>) outs(%alloc_120 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
@@ -1043,7 +1150,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %677 = arith.addi %599, %c1_i32_139 : i32
               memref.store %677, %15[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1062,13 +1169,13 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
             %623 = arith.subi %600, %598 : i32
             %624 = arith.cmpi sgt, %623, %c0_i32_144 : i32
             %625 = arith.andi %622, %624 : i1
-            %626 = arith.cmpi sge, %arg25, %89 : i32
+            %626 = arith.cmpi sge, %arg25, %426 : i32
             %c2_i32_146 = arith.constant 2 : i32
             %627 = arith.muli %c1_i32, %c2_i32_146 : i32
             %628 = arith.addi %590, %627 : i32
             %629 = arith.cmpi sge, %arg25, %628 : i32
             %630 = arith.ori %626, %629 : i1
-            %631 = arith.cmpi slt, %arg27, %89 : i32
+            %631 = arith.cmpi slt, %arg27, %426 : i32
             %632 = arith.andi %625, %630 : i1
             %633 = arith.andi %632, %631 : i1
             %634:2 = scf.if %633 -> (tensor<32x128xf32>, i32) {
@@ -1080,7 +1187,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 3
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 12
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 13
               } {ssbuffer.cross_buffer = 1 : i32}
               %638 = scf.if %637 -> (tensor<32x128xf32>) {
                 %memspacecast_149 = memref.memory_space_cast %alloc_124 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
@@ -1094,7 +1201,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 2
               } else {
-                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 11
+                hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 12
               } {ssbuffer.cross_buffer = 1 : i32}
               %639 = scf.if %637 -> (tensor<32x128xf32>) {
                 %memspacecast_149 = memref.memory_space_cast %alloc_122 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
@@ -1110,12 +1217,12 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %637 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 2
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 11
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 12
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %637 {
                 hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 3
               } else {
-                hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 12
+                hivm.hir.sync_block_set[<VECTOR>, <PIPE_V>, <PIPE_FIX>] flag = 13
               } {ssbuffer.cross_buffer = 1 : i32}
               %642 = arith.addi %598, %c1_i32_145 : i32
               memref.store %642, %19[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1132,222 +1239,118 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           scf.yield %24 : tensor<32x128xf32>
         }
         hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
-        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
         hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
-        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
-        bufferization.materialize_in_destination %extracted_slice_58 in writable %subview_59 : (tensor<?xf32>, memref<?xf32, strided<[32], offset: ?>>) -> ()
-        %357 = arith.divsi %arg22, %c32_i32 : i32
-        %358 = arith.remsi %arg22, %c32_i32 : i32
-        %359 = arith.divsi %arg20, %c2_i32 : i32
-        %360 = arith.remsi %arg20, %c2_i32 : i32
-        %361 = arith.muli %357, %arg16 : i32
-        %362 = arith.muli %arg21, %c64_i32 : i32
-        %363 = arith.muli %360, %c32_i32 : i32
-        %364 = arith.addi %362, %363 : i32
-        %365 = arith.index_cast %364 : i32 to index
-        %366 = arith.muli %359, %c128_i32 : i32
-        %367 = arith.index_cast %366 : i32 to index
-        %368 = arith.muli %361, %c32_i32 : i32
-        %369 = arith.addi %368, %358 : i32
-        %370 = arith.muli %369, %c128_i32 : i32
-        %371 = arith.index_cast %370 : i32 to index
-        %372 = arith.index_cast %arg16 : i32 to index
-        %373 = arith.maxsi %364, %c0_i32 : i32
-        %374 = arith.index_cast %373 : i32 to index
-        %375 = arith.maxsi %366, %c0_i32 : i32
-        %376 = arith.index_cast %375 : i32 to index
-        %377 = arith.muli %374, %c4096 : index
-        %378 = arith.addi %371, %377 : index
-        %379 = arith.addi %378, %376 : index
-        %380 = arith.cmpi sge, %365, %c0 : index
-        %381 = arith.subi %372, %374 : index
-        %382 = arith.maxsi %381, %c0 : index
-        %383 = arith.minsi %382, %c32 : index
-        %384 = arith.select %380, %383, %c0 : index
-        %385 = arith.cmpi ult, %367, %c128 : index
-        %386 = arith.select %385, %c128, %c0 : index
-        %387 = arith.cmpi slt, %384, %c32 : index
-        %388 = arith.cmpi slt, %386, %c128 : index
-        %389 = arith.ori %387, %388 : i1
-        %reinterpret_cast_60 = memref.reinterpret_cast %arg2 to offset: [%379], sizes: [32, 128], strides: [4096, 1] : memref<?xbf16> to memref<32x128xbf16, strided<[4096, 1], offset: ?>>
-        %subview_61 = memref.subview %reinterpret_cast_60[0, 0] [%384, %386] [1, 1] : memref<32x128xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[4096, 1], offset: ?>>
-        %alloc_62 = memref.alloc() : memref<32x128xbf16>
-        annotation.mark %alloc_62 : memref<32x128xbf16>
-        scf.if %389 {
-          linalg.fill ins(%cst_3 : bf16) outs(%alloc_62 : memref<32x128xbf16>)
-        } {hivm.unlikely_condition}
-        %subview_63 = memref.subview %alloc_62[0, 0] [%384, %386] [1, 1] : memref<32x128xbf16> to memref<?x?xbf16, strided<[128, 1]>>
-        memref.copy %subview_61, %subview_63 : memref<?x?xbf16, strided<[4096, 1], offset: ?>> to memref<?x?xbf16, strided<[128, 1]>>
-        %390 = bufferization.to_tensor %alloc_62 restrict writable : memref<32x128xbf16>
-        %391 = arith.divsi %arg22, %c32_i32 : i32
-        %392 = arith.remsi %arg22, %c32_i32 : i32
-        %393 = arith.remsi %arg20, %c2_i32 : i32
-        %394 = arith.muli %391, %arg16 : i32
-        %395 = arith.muli %arg21, %c64_i32 : i32
-        %396 = arith.muli %393, %c32_i32 : i32
-        %397 = arith.addi %395, %396 : i32
-        %398 = arith.index_cast %397 : i32 to index
-        %399 = arith.muli %394, %c32_i32 : i32
-        %400 = arith.addi %399, %392 : i32
-        %401 = arith.index_cast %400 : i32 to index
-        %402 = arith.index_cast %arg16 : i32 to index
-        %403 = arith.maxsi %397, %c0_i32 : i32
-        %404 = arith.index_cast %403 : i32 to index
-        %405 = arith.cmpi sge, %398, %c0 : index
-        %406 = arith.subi %402, %404 : index
-        %407 = arith.maxsi %406, %c0 : index
-        %408 = arith.minsi %407, %c32 : index
-        %409 = arith.select %405, %408, %c0 : index
-        %410 = arith.cmpi slt, %409, %c32 : index
-        %411 = arith.muli %404, %c32 : index
-        %412 = arith.addi %401, %411 : index
-        %reinterpret_cast_64 = memref.reinterpret_cast %arg5 to offset: [%412], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
-        %subview_65 = memref.subview %reinterpret_cast_64[0] [%409] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
-        %alloc_66 = memref.alloc() : memref<32xf32>
-        annotation.mark %alloc_66 : memref<32xf32>
-        scf.if %410 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_66 : memref<32xf32>)
-        } {hivm.unlikely_condition}
-        %subview_67 = memref.subview %alloc_66[0] [%409] [1] : memref<32xf32> to memref<?xf32, strided<[1]>>
-        memref.copy %subview_65, %subview_67 : memref<?xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[1]>>
-        %413 = bufferization.to_tensor %alloc_66 restrict writable : memref<32xf32>
-        %414 = arith.divsi %arg22, %c32_i32 : i32
-        %415 = arith.remsi %arg22, %c32_i32 : i32
-        %416 = arith.remsi %arg20, %c2_i32 : i32
-        %417 = arith.muli %414, %arg16 : i32
-        %418 = arith.muli %arg21, %c64_i32 : i32
-        %419 = arith.muli %416, %c32_i32 : i32
-        %420 = arith.index_cast %419 : i32 to index
-        %421 = arith.addi %418, %419 : i32
-        %422 = arith.index_cast %421 : i32 to index
-        %423 = arith.muli %417, %c32_i32 : i32
-        %424 = arith.addi %423, %415 : i32
-        %425 = arith.muli %424, %c64_i32 : i32
-        %426 = arith.index_cast %425 : i32 to index
-        %427 = arith.index_cast %arg16 : i32 to index
-        %428 = arith.maxsi %421, %c0_i32 : i32
-        %429 = arith.index_cast %428 : i32 to index
-        %430 = arith.cmpi sge, %422, %c0 : index
-        %431 = arith.subi %427, %429 : index
-        %432 = arith.maxsi %431, %c0 : index
-        %433 = arith.minsi %432, %c32 : index
-        %434 = arith.select %430, %433, %c0 : index
-        %435 = arith.cmpi slt, %434, %c32 : index
-        %436 = arith.maxsi %419, %c0_i32 : i32
+        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+        %430 = arith.divsi %arg22, %c32_i32 : i32
+        %431 = arith.remsi %arg22, %c32_i32 : i32
+        %432 = arith.remsi %arg20, %c2_i32 : i32
+        %433 = arith.muli %430, %arg16 : i32
+        %434 = arith.muli %arg21, %c64_i32 : i32
+        %435 = arith.muli %432, %c32_i32 : i32
+        %436 = arith.addi %434, %435 : i32
         %437 = arith.index_cast %436 : i32 to index
-        %438 = arith.muli %429, %c2048 : index
-        %439 = arith.addi %426, %438 : index
-        %440 = arith.addi %439, %437 : index
-        %reinterpret_cast_68 = memref.reinterpret_cast %arg7 to offset: [%440], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
-        %441 = arith.cmpi ult, %420, %c64 : index
-        %442 = arith.select %441, %c32, %c0 : index
-        %443 = arith.cmpi slt, %442, %c32 : index
-        %444 = arith.ori %435, %443 : i1
-        %subview_69 = memref.subview %reinterpret_cast_68[0, 0] [%434, %442] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
-        %alloc_70 = memref.alloc() : memref<32x32xf32>
-        annotation.mark %alloc_70 : memref<32x32xf32>
-        scf.if %444 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_70 : memref<32x32xf32>)
+        %438 = arith.muli %433, %c32_i32 : i32
+        %439 = arith.addi %438, %431 : i32
+        %440 = arith.index_cast %439 : i32 to index
+        %441 = arith.index_cast %arg16 : i32 to index
+        %442 = arith.maxsi %436, %c0_i32 : i32
+        %443 = arith.index_cast %442 : i32 to index
+        %444 = arith.cmpi sge, %437, %c0 : index
+        %445 = arith.subi %441, %443 : index
+        %446 = arith.maxsi %445, %c0 : index
+        %447 = arith.minsi %446, %c32 : index
+        %448 = arith.select %444, %447, %c0 : index
+        %449 = arith.cmpi slt, %448, %c32 : index
+        %450 = arith.muli %443, %c32 : index
+        %451 = arith.addi %440, %450 : index
+        %reinterpret_cast_77 = memref.reinterpret_cast %arg5 to offset: [%451], sizes: [32], strides: [32] : memref<?xf32> to memref<32xf32, strided<[32], offset: ?>>
+        %subview_78 = memref.subview %reinterpret_cast_77[0] [%448] [1] : memref<32xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[32], offset: ?>>
+        %alloc_79 = memref.alloc() : memref<32xf32>
+        annotation.mark %alloc_79 : memref<32xf32>
+        scf.if %449 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_79 : memref<32xf32>)
         } {hivm.unlikely_condition}
-        %subview_71 = memref.subview %alloc_70[0, 0] [%434, %442] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
-        memref.copy %subview_69, %subview_71 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
-        %445 = bufferization.to_tensor %alloc_70 restrict writable : memref<32x32xf32>
-        %transposed_72 = linalg.transpose ins(%445 : tensor<32x32xf32>) outs(%25 : tensor<32x32xf32>) permutation = [1, 0]  {implicit_load_permute}
-        %446 = arith.divsi %arg22, %c32_i32 : i32
-        %447 = arith.remsi %arg22, %c32_i32 : i32
-        %448 = arith.remsi %arg20, %c2_i32 : i32
-        %449 = arith.muli %446, %arg16 : i32
-        %450 = arith.muli %arg21, %c64_i32 : i32
-        %451 = arith.muli %448, %c32_i32 : i32
-        %452 = arith.index_cast %451 : i32 to index
-        %453 = arith.addi %450, %451 : i32
-        %454 = arith.index_cast %453 : i32 to index
-        %455 = arith.muli %449, %c32_i32 : i32
-        %456 = arith.addi %455, %447 : i32
-        %457 = arith.muli %456, %c64_i32 : i32
-        %458 = arith.index_cast %457 : i32 to index
-        %459 = arith.index_cast %arg16 : i32 to index
-        %460 = arith.maxsi %453, %c0_i32 : i32
+        %subview_80 = memref.subview %alloc_79[0] [%448] [1] : memref<32xf32> to memref<?xf32, strided<[1]>>
+        memref.copy %subview_78, %subview_80 : memref<?xf32, strided<[32], offset: ?>> to memref<?xf32, strided<[1]>>
+        %452 = bufferization.to_tensor %alloc_79 restrict writable : memref<32xf32>
+        %453 = arith.divsi %arg22, %c32_i32 : i32
+        %454 = arith.remsi %arg22, %c32_i32 : i32
+        %455 = arith.remsi %arg20, %c2_i32 : i32
+        %456 = arith.muli %453, %arg16 : i32
+        %457 = arith.muli %arg21, %c64_i32 : i32
+        %458 = arith.muli %455, %c32_i32 : i32
+        %459 = arith.index_cast %458 : i32 to index
+        %460 = arith.addi %457, %458 : i32
         %461 = arith.index_cast %460 : i32 to index
-        %462 = arith.cmpi sge, %454, %c0 : index
-        %463 = arith.subi %459, %461 : index
-        %464 = arith.maxsi %463, %c0 : index
-        %465 = arith.minsi %464, %c32 : index
-        %466 = arith.select %462, %465, %c0 : index
-        %467 = arith.cmpi slt, %466, %c32 : index
-        %468 = arith.maxsi %451, %c0_i32 : i32
-        %469 = arith.index_cast %468 : i32 to index
-        %470 = arith.muli %461, %c2048 : index
-        %471 = arith.addi %458, %470 : index
-        %472 = arith.addi %471, %469 : index
-        %reinterpret_cast_73 = memref.reinterpret_cast %arg6 to offset: [%472], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
-        %473 = arith.cmpi ult, %452, %c64 : index
-        %474 = arith.select %473, %c32, %c0 : index
-        %475 = arith.cmpi slt, %474, %c32 : index
-        %476 = arith.ori %467, %475 : i1
-        %subview_74 = memref.subview %reinterpret_cast_73[0, 0] [%466, %474] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
-        %alloc_75 = memref.alloc() : memref<32x32xf32>
-        annotation.mark %alloc_75 : memref<32x32xf32>
-        scf.if %476 {
-          linalg.fill ins(%cst_4 : f32) outs(%alloc_75 : memref<32x32xf32>)
+        %462 = arith.muli %456, %c32_i32 : i32
+        %463 = arith.addi %462, %454 : i32
+        %464 = arith.muli %463, %c64_i32 : i32
+        %465 = arith.index_cast %464 : i32 to index
+        %466 = arith.index_cast %arg16 : i32 to index
+        %467 = arith.maxsi %460, %c0_i32 : i32
+        %468 = arith.index_cast %467 : i32 to index
+        %469 = arith.cmpi sge, %461, %c0 : index
+        %470 = arith.subi %466, %468 : index
+        %471 = arith.maxsi %470, %c0 : index
+        %472 = arith.minsi %471, %c32 : index
+        %473 = arith.select %469, %472, %c0 : index
+        %474 = arith.cmpi slt, %473, %c32 : index
+        %475 = arith.maxsi %458, %c0_i32 : i32
+        %476 = arith.index_cast %475 : i32 to index
+        %477 = arith.muli %468, %c2048 : index
+        %478 = arith.addi %465, %477 : index
+        %479 = arith.addi %478, %476 : index
+        %reinterpret_cast_81 = memref.reinterpret_cast %arg7 to offset: [%479], sizes: [32, 32], strides: [2048, 1] : memref<?xf32> to memref<32x32xf32, strided<[2048, 1], offset: ?>>
+        %480 = arith.cmpi ult, %459, %c64 : index
+        %481 = arith.select %480, %c32, %c0 : index
+        %482 = arith.cmpi slt, %481, %c32 : index
+        %483 = arith.ori %474, %482 : i1
+        %subview_82 = memref.subview %reinterpret_cast_81[0, 0] [%473, %481] [1, 1] : memref<32x32xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[2048, 1], offset: ?>>
+        %alloc_83 = memref.alloc() : memref<32x32xf32>
+        annotation.mark %alloc_83 : memref<32x32xf32>
+        scf.if %483 {
+          linalg.fill ins(%cst_4 : f32) outs(%alloc_83 : memref<32x32xf32>)
         } {hivm.unlikely_condition}
-        %subview_76 = memref.subview %alloc_75[0, 0] [%466, %474] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
-        memref.copy %subview_74, %subview_76 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
-        %477 = bufferization.to_tensor %alloc_75 restrict writable : memref<32x32xf32>
-        %transposed_77 = linalg.transpose ins(%477 : tensor<32x32xf32>) outs(%25 : tensor<32x32xf32>) permutation = [1, 0]  {implicit_load_permute}
-        %478 = arith.cmpi sle, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
-        %479 = arith.cmpi sle, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
-        %480 = arith.select %479, %transposed_72, %26 : tensor<32x32xi1>, tensor<32x32xf32>
-        %481 = arith.select %478, %transposed_77, %26 : tensor<32x32xi1>, tensor<32x32xf32>
-        %482 = arith.extf %390 : tensor<32x128xbf16> to tensor<32x128xf32>
-        %483 = arith.mulf %482, %251 : tensor<32x128xf32>
-        %broadcasted_78 = linalg.broadcast ins(%413 : tensor<32xf32>) outs(%23 : tensor<32x128xf32>) dimensions = [1] 
-        %484 = arith.mulf %254, %broadcasted_78 : tensor<32x128xf32>
-        %485 = arith.mulf %484, %251 : tensor<32x128xf32>
-        %reshape_79 = tensor.reshape %481(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
-        %486 = tensor.empty() : tensor<4x32x8xf32>
-        %transposed_80 = linalg.transpose ins(%reshape_79 : tensor<32x4x8xf32>) outs(%486 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
-        %reshape_81 = tensor.reshape %transposed_80(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
-        %reshape_82 = tensor.reshape %483(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
-        %487 = tensor.empty() : tensor<16x32x8xf32>
-        %transposed_83 = linalg.transpose ins(%reshape_82 : tensor<32x16x8xf32>) outs(%487 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
-        %reshape_84 = tensor.reshape %transposed_83(%cst_1) : (tensor<16x32x8xf32>, tensor<4xi64>) -> tensor<16x2x16x8xf32>
-        %reshape_85 = tensor.reshape %480(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
-        %488 = tensor.empty() : tensor<4x32x8xf32>
-        %transposed_86 = linalg.transpose ins(%reshape_85 : tensor<32x4x8xf32>) outs(%488 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
-        %reshape_87 = tensor.reshape %transposed_86(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
-        %reshape_88 = tensor.reshape %485(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
-        %489 = tensor.empty() : tensor<16x32x8xf32>
-        %transposed_89 = linalg.transpose ins(%reshape_88 : tensor<32x16x8xf32>) outs(%489 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
-        %reshape_90 = tensor.reshape %transposed_89(%cst_1) : (tensor<16x32x8xf32>, tensor<4xi64>) -> tensor<16x2x16x8xf32>
-        %alloc_91 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_91 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<8>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_81 : tensor<4x2x16x8xf32>) outs(%alloc_91 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
-        hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
-        %alloc_92 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_92 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<9>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_84 : tensor<16x2x16x8xf32>) outs(%alloc_92 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
-        hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
+        %subview_84 = memref.subview %alloc_83[0, 0] [%473, %481] [1, 1] : memref<32x32xf32> to memref<?x?xf32, strided<[32, 1]>>
+        memref.copy %subview_82, %subview_84 : memref<?x?xf32, strided<[2048, 1], offset: ?>> to memref<?x?xf32, strided<[32, 1]>>
+        %484 = bufferization.to_tensor %alloc_83 restrict writable : memref<32x32xf32>
+        %transposed_85 = linalg.transpose ins(%484 : tensor<32x32xf32>) outs(%25 : tensor<32x32xf32>) permutation = [1, 0]  {implicit_load_permute}
+        %485 = arith.cmpi sle, %broadcasted, %broadcasted_27 : tensor<32x32xi32>
+        %486 = arith.select %485, %transposed_85, %26 : tensor<32x32xi1>, tensor<32x32xf32>
+        %broadcasted_86 = linalg.broadcast ins(%452 : tensor<32xf32>) outs(%23 : tensor<32x128xf32>) dimensions = [1] 
+        %487 = arith.mulf %237, %broadcasted_86 : tensor<32x128xf32>
+        %488 = arith.mulf %487, %275 : tensor<32x128xf32>
+        %reshape_87 = tensor.reshape %486(%cst_0) : (tensor<32x32xf32>, tensor<3xi64>) -> tensor<32x4x8xf32>
+        %489 = tensor.empty() : tensor<4x32x8xf32>
+        %transposed_88 = linalg.transpose ins(%reshape_87 : tensor<32x4x8xf32>) outs(%489 : tensor<4x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_89 = tensor.reshape %transposed_88(%cst) : (tensor<4x32x8xf32>, tensor<4xi64>) -> tensor<4x2x16x8xf32>
+        %reshape_90 = tensor.reshape %488(%cst_2) : (tensor<32x128xf32>, tensor<3xi64>) -> tensor<32x16x8xf32>
+        %490 = tensor.empty() : tensor<16x32x8xf32>
+        %transposed_91 = linalg.transpose ins(%reshape_90 : tensor<32x16x8xf32>) outs(%490 : tensor<16x32x8xf32>) permutation = [1, 0, 2] 
+        %reshape_92 = tensor.reshape %transposed_91(%cst_1) : (tensor<16x32x8xf32>, tensor<4xi64>) -> tensor<16x2x16x8xf32>
         %alloc_93 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc_93 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<10>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_87 : tensor<4x2x16x8xf32>) outs(%alloc_93 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.copy ins(%reshape_89 : tensor<4x2x16x8xf32>) outs(%alloc_93 : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
         %alloc_94 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc_94 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<11>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.copy ins(%reshape_90 : tensor<16x2x16x8xf32>) outs(%alloc_94 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.copy ins(%reshape_92 : tensor<16x2x16x8xf32>) outs(%alloc_94 : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>)
+        hivm.hir.sync_block_set[<VECTOR>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
         %alloc_95 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
         annotation.mark %alloc_95 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<18>} : memref<32x128xf32, #hivm.address_space<ub>>
-        %alloc_96 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
-        annotation.mark %alloc_96 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<19>} : memref<32x128xf32, #hivm.address_space<ub>>
         hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 2
-        %memspacecast_97 = memref.memory_space_cast %alloc_96 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
-        %490 = bufferization.to_tensor %memspacecast_97 restrict writable : memref<32x128xf32>
-        %memspacecast_98 = memref.memory_space_cast %alloc_95 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
-        %491 = bufferization.to_tensor %memspacecast_98 restrict writable : memref<32x128xf32>
-        %492 = arith.mulf %353, %262 : tensor<32x128xf32>
-        %493 = arith.mulf %491, %253 : tensor<32x128xf32>
-        %494 = arith.addf %356, %493 : tensor<32x128xf32>
-        %495 = arith.mulf %490, %253 : tensor<32x128xf32>
-        %496 = arith.addf %494, %495 : tensor<32x128xf32>
+        %memspacecast_96 = memref.memory_space_cast %alloc_95 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
+        %491 = bufferization.to_tensor %memspacecast_96 restrict writable : memref<32x128xf32>
+        %492 = arith.mulf %491, %236 : tensor<32x128xf32>
+        %493 = arith.addf %429, %492 : tensor<32x128xf32>
+        %alloc_97 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
+        annotation.mark %alloc_97 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<19>} : memref<32x128xf32, #hivm.address_space<ub>>
+        hivm.hir.sync_block_wait[<VECTOR>, <PIPE_FIX>, <PIPE_V>] flag = 2
+        %memspacecast_98 = memref.memory_space_cast %alloc_97 : memref<32x128xf32, #hivm.address_space<ub>> to memref<32x128xf32>
+        %494 = bufferization.to_tensor %memspacecast_98 restrict writable : memref<32x128xf32>
+        %495 = arith.mulf %494, %236 : tensor<32x128xf32>
+        %496 = arith.addf %493, %495 : tensor<32x128xf32>
         %497 = arith.divsi %arg22, %c32_i32 : i32
         %498 = arith.remsi %arg22, %c32_i32 : i32
         %499 = arith.divsi %arg20, %c2_i32 : i32
@@ -1382,7 +1385,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         %528 = arith.cmpi slt, %526, %c128 : index
         %529 = arith.ori %527, %528 : i1
         %reinterpret_cast_99 = memref.reinterpret_cast %arg10 to offset: [%519], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
-        %reinterpret_cast_100 = memref.reinterpret_cast %arg11 to offset: [%317], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
+        %reinterpret_cast_100 = memref.reinterpret_cast %arg11 to offset: [%383], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
         %530 = arith.divsi %arg22, %c32_i32 : i32
         %531 = arith.remsi %arg22, %c32_i32 : i32
         %532 = arith.divsi %arg20, %c2_i32 : i32
@@ -1417,9 +1420,9 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         %561 = arith.cmpi slt, %559, %c128 : index
         %562 = arith.ori %560, %561 : i1
         %reinterpret_cast_101 = memref.reinterpret_cast %arg12 to offset: [%552], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
-        %reinterpret_cast_102 = memref.reinterpret_cast %arg13 to offset: [%317], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
-        %563 = arith.subf %291, %496 : tensor<32x128xf32>
-        %564 = arith.mulf %563, %254 : tensor<32x128xf32>
+        %reinterpret_cast_102 = memref.reinterpret_cast %arg13 to offset: [%383], sizes: [32, 128], strides: [4096, 1] : memref<?xf32> to memref<32x128xf32, strided<[4096, 1], offset: ?>>
+        %563 = arith.subf %357, %496 : tensor<32x128xf32>
+        %564 = arith.mulf %563, %237 : tensor<32x128xf32>
         %alloc_103 = memref.alloc() : memref<32x128xf32>
         annotation.mark %alloc_103 : memref<32x128xf32>
         scf.if %562 {
@@ -1430,7 +1433,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         memref.copy %subview_104, %subview_105 : memref<?x?xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[128, 1]>>
         %565 = bufferization.to_tensor %alloc_103 restrict writable : memref<32x128xf32>
         %566 = arith.addf %564, %565 : tensor<32x128xf32>
-        %567 = arith.addf %492, %566 : tensor<32x128xf32>
+        %567 = arith.addf %420, %566 : tensor<32x128xf32>
         %alloc_106 = memref.alloc() : memref<32x128xf32>
         annotation.mark %alloc_106 : memref<32x128xf32>
         scf.if %529 {
@@ -1440,13 +1443,13 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         %subview_108 = memref.subview %alloc_106[0, 0] [%524, %526] [1, 1] : memref<32x128xf32> to memref<?x?xf32, strided<[128, 1]>>
         memref.copy %subview_107, %subview_108 : memref<?x?xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[128, 1]>>
         %568 = bufferization.to_tensor %alloc_106 restrict writable : memref<32x128xf32>
-        %569 = arith.addf %291, %568 : tensor<32x128xf32>
+        %569 = arith.addf %357, %568 : tensor<32x128xf32>
         %570 = arith.addf %569, %496 : tensor<32x128xf32>
-        %extracted_slice_109 = tensor.extract_slice %570[0, 0] [%307, %309] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
-        %subview_110 = memref.subview %reinterpret_cast_100[0, 0] [%307, %309] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
+        %extracted_slice_109 = tensor.extract_slice %570[0, 0] [%373, %375] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
+        %subview_110 = memref.subview %reinterpret_cast_100[0, 0] [%373, %375] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
         bufferization.materialize_in_destination %extracted_slice_109 in writable %subview_110 : (tensor<?x?xf32>, memref<?x?xf32, strided<[4096, 1], offset: ?>>) -> ()
-        %extracted_slice_111 = tensor.extract_slice %567[0, 0] [%307, %309] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
-        %subview_112 = memref.subview %reinterpret_cast_102[0, 0] [%307, %309] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
+        %extracted_slice_111 = tensor.extract_slice %567[0, 0] [%373, %375] [1, 1] : tensor<32x128xf32> to tensor<?x?xf32>
+        %subview_112 = memref.subview %reinterpret_cast_102[0, 0] [%373, %375] [1, 1] : memref<32x128xf32, strided<[4096, 1], offset: ?>> to memref<?x?xf32, strided<[4096, 1], offset: ?>>
         bufferization.materialize_in_destination %extracted_slice_111 in writable %subview_112 : (tensor<?x?xf32>, memref<?x?xf32, strided<[4096, 1], offset: ?>>) -> ()
       }
       scope.return
@@ -1499,16 +1502,10 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
         %54 = arith.minsi %53, %c32 : index
         %55 = arith.select %51, %54, %c0 : index
         %56 = arith.cmpi sgt, %24, %c0_i32 : i32
-        %57 = arith.subi %arg16, %25 : i32
-        %58 = arith.addi %57, %c31_i32 : i32
-        %59 = arith.divsi %58, %c32_i32 : i32
-        %60 = arith.minsi %59, %c2_i32 : i32
-        %61 = arith.subi %60, %c1_i32 : i32
-        %62 = arith.cmpi slt, %24, %61 : i32
         hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
-        hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
-        hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
         hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+        hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
+        hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
         scf.if %56 {
           %83 = tensor.empty() : tensor<32x128xf32>
           %84 = linalg.fill ins(%cst_4 : f32) outs(%83 : tensor<32x128xf32>) -> tensor<32x128xf32>
@@ -1577,7 +1574,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %113 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 9
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               %126 = scf.if %113 -> (tensor<32x128xf32>) {
                 %130 = hivm.hir.convert_layout %alloc_24 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
@@ -1594,7 +1591,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %113 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               %128 = arith.addi %88, %c1_i32_31 : i32
               memref.store %128, %8[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1644,7 +1641,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %113 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %126 = scf.if %113 -> (tensor<32x128xf32>) {
                 %130 = hivm.hir.convert_layout %alloc_26 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
@@ -1661,7 +1658,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %113 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %128 = arith.addi %90, %c1_i32_34 : i32
               memref.store %128, %9[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1674,45 +1671,57 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           } attributes {hivm.matmul_limited_in_cube}
           %alloc_28 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
           annotation.mark %alloc_28 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<12>} : memref<32x128xf32, #hivm.address_space<ub>>
-          hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%85#2 : tensor<32x128xf32>) outs(%alloc_28 : memref<32x128xf32, #hivm.address_space<ub>>)
+          hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%85#1 : tensor<32x128xf32>) outs(%alloc_28 : memref<32x128xf32, #hivm.address_space<ub>>)
           hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 4
           %alloc_29 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
           annotation.mark %alloc_29 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<13>} : memref<32x128xf32, #hivm.address_space<ub>>
-          hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%85#1 : tensor<32x128xf32>) outs(%alloc_29 : memref<32x128xf32, #hivm.address_space<ub>>)
+          hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%85#2 : tensor<32x128xf32>) outs(%alloc_29 : memref<32x128xf32, #hivm.address_space<ub>>)
           hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 5
         }
         %alloc = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<2>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         %alloc_6 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc_6 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<3>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        %alloc_7 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_7 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<4>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        %alloc_8 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_8 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<5>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        %alloc_7 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_7 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<4>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        %alloc_8 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_8 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<5>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 6
-        %63 = hivm.hir.convert_layout %alloc output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
-        %memspacecast = memref.memory_space_cast %63 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
-        %64 = bufferization.to_tensor %memspacecast restrict writable : memref<32x32xf32>
+        %57 = hivm.hir.convert_layout %alloc output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
+        %memspacecast = memref.memory_space_cast %57 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
+        %58 = bufferization.to_tensor %memspacecast restrict writable : memref<32x32xf32>
         hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 7
-        %65 = hivm.hir.convert_layout %alloc_6 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
-        %memspacecast_9 = memref.memory_space_cast %65 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
-        %66 = bufferization.to_tensor %memspacecast_9 restrict writable : memref<32x128xf32>
-        %67 = linalg.matmul {indexing_maps = [#map1, #map2, #map3], input_precision = "ieee"} ins(%64, %66 : tensor<32x32xf32>, tensor<32x128xf32>) outs(%13 : tensor<32x128xf32>) -> tensor<32x128xf32>
+        %59 = hivm.hir.convert_layout %alloc_6 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
+        %memspacecast_9 = memref.memory_space_cast %59 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
+        %60 = bufferization.to_tensor %memspacecast_9 restrict writable : memref<32x128xf32>
+        %61 = linalg.matmul {indexing_maps = [#map1, #map2, #map3], input_precision = "ieee"} ins(%58, %60 : tensor<32x32xf32>, tensor<32x128xf32>) outs(%13 : tensor<32x128xf32>) -> tensor<32x128xf32>
         %alloc_10 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
         annotation.mark %alloc_10 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<14>} : memref<32x128xf32, #hivm.address_space<ub>>
-        hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%67 : tensor<32x128xf32>) outs(%alloc_10 : memref<32x128xf32, #hivm.address_space<ub>>)
-        %68 = hivm.hir.convert_layout %alloc_7 output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
-        %memspacecast_11 = memref.memory_space_cast %68 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
-        %69 = bufferization.to_tensor %memspacecast_11 restrict writable : memref<32x32xf32>
-        %70 = hivm.hir.convert_layout %alloc_8 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
-        %memspacecast_12 = memref.memory_space_cast %70 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
-        %71 = bufferization.to_tensor %memspacecast_12 restrict writable : memref<32x128xf32>
-        %72 = linalg.matmul {indexing_maps = [#map1, #map2, #map3], input_precision = "ieee"} ins(%69, %71 : tensor<32x32xf32>, tensor<32x128xf32>) outs(%13 : tensor<32x128xf32>) -> tensor<32x128xf32>
-        %alloc_13 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
-        annotation.mark %alloc_13 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<15>} : memref<32x128xf32, #hivm.address_space<ub>>
-        hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%72 : tensor<32x128xf32>) outs(%alloc_13 : memref<32x128xf32, #hivm.address_space<ub>>)
-        hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 8
-        scf.if %62 {
+        hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%61 : tensor<32x128xf32>) outs(%alloc_10 : memref<32x128xf32, #hivm.address_space<ub>>)
+        hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 9
+        %alloc_11 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_11 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<8>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
+        %alloc_12 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        annotation.mark %alloc_12 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<9>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        %62 = hivm.hir.convert_layout %alloc_7 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
+        %memspacecast_13 = memref.memory_space_cast %62 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
+        %63 = bufferization.to_tensor %memspacecast_13 restrict writable : memref<32x128xf32>
+        hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 8
+        %64 = hivm.hir.convert_layout %alloc_8 output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
+        %memspacecast_14 = memref.memory_space_cast %64 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
+        %65 = bufferization.to_tensor %memspacecast_14 restrict writable : memref<32x32xf32>
+        %66 = linalg.matmul {indexing_maps = [#map1, #map2, #map3], input_precision = "ieee"} ins(%65, %63 : tensor<32x32xf32>, tensor<32x128xf32>) outs(%13 : tensor<32x128xf32>) -> tensor<32x128xf32>
+        %alloc_15 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
+        annotation.mark %alloc_15 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<15>} : memref<32x128xf32, #hivm.address_space<ub>>
+        hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%66 : tensor<32x128xf32>) outs(%alloc_15 : memref<32x128xf32, #hivm.address_space<ub>>)
+        hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 9
+        %67 = arith.subi %arg16, %25 : i32
+        %68 = arith.addi %67, %c31_i32 : i32
+        %69 = arith.divsi %68, %c32_i32 : i32
+        %70 = arith.minsi %69, %c2_i32 : i32
+        %71 = arith.subi %70, %c1_i32 : i32
+        %72 = arith.cmpi slt, %24, %71 : i32
+        scf.if %72 {
           %83 = arith.addi %24, %c1_i32 : i32
           %alloc_24 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
           %alloc_25 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
@@ -1731,8 +1740,8 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           annotation.mark %alloc_31 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<25>} : memref<32x128xf32, #hivm.address_space<ub>>
           annotation.mark %alloc_30 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<17>} : memref<32x128xf32, #hivm.address_space<ub>>
           %84:3 = scf.while (%arg23 = %83, %arg24 = %83, %arg25 = %83) : (i32, i32, i32) -> (i32, i32, i32) {
-            %85 = arith.cmpi slt, %arg24, %60 : i32
-            %86 = arith.cmpi slt, %arg25, %60 : i32
+            %85 = arith.cmpi slt, %arg24, %70 : i32
+            %86 = arith.cmpi slt, %arg25, %70 : i32
             %87 = arith.ori %85, %86 : i1
             scf.condition(%87) %arg23, %arg24, %arg25 : i32, i32, i32
           } do {
@@ -1772,7 +1781,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
             %104 = arith.andi %101, %103 : i1
             %105 = arith.cmpi eq, %89, %90 : i32
             %106 = arith.andi %104, %105 : i1
-            %107 = arith.cmpi slt, %arg24, %60 : i32
+            %107 = arith.cmpi slt, %arg24, %70 : i32
             %108 = arith.andi %106, %107 : i1
             %109 = scf.if %108 -> (i32) {
               %126 = arith.divsi %arg24, %c1_i32 : i32
@@ -1810,7 +1819,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 9
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               %147 = scf.if %128 -> (tensor<32x128xf32>) {
                 %151 = hivm.hir.convert_layout %alloc_24 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
@@ -1827,7 +1836,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 2
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 11
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 12
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %128 {
                 hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%148 : tensor<32x128xf32>) outs(%alloc_28 : memref<32x128xf32, #hivm.address_space<ub>>)
@@ -1837,12 +1846,12 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 2
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 11
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 12
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %128 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 0
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 9
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
               } {ssbuffer.cross_buffer = 1 : i32}
               %149 = arith.addi %86, %c1_i32_33 : i32
               memref.store %149, %10[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1869,7 +1878,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
             %120 = arith.andi %117, %119 : i1
             %121 = arith.cmpi eq, %92, %93 : i32
             %122 = arith.andi %120, %121 : i1
-            %123 = arith.cmpi slt, %arg25, %60 : i32
+            %123 = arith.cmpi slt, %arg25, %70 : i32
             %124 = arith.andi %122, %123 : i1
             %125 = scf.if %124 -> (i32) {
               %126 = arith.divsi %arg25, %c1_i32 : i32
@@ -1907,7 +1916,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 10
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %147 = scf.if %128 -> (tensor<32x128xf32>) {
                 %151 = hivm.hir.convert_layout %alloc_26 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
@@ -1924,7 +1933,7 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 3
               } else {
-                hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 12
+                hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 13
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %128 {
                 hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%148 : tensor<32x128xf32>) outs(%alloc_30 : memref<32x128xf32, #hivm.address_space<ub>>)
@@ -1934,12 +1943,12 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
               scf.if %128 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 3
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 12
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 13
               } {ssbuffer.cross_buffer = 1 : i32}
               scf.if %128 {
                 hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 1
               } else {
-                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 10
+                hivm.hir.sync_block_set[<CUBE>, <PIPE_MTE1>, <PIPE_MTE3>] flag = 11
               } {ssbuffer.cross_buffer = 1 : i32}
               %149 = arith.addi %91, %c1_i32_38 : i32
               memref.store %149, %11[] : memref<i32, #hivm.address_space<ssbuf>>
@@ -1952,32 +1961,29 @@ module attributes {hacc.target = #hacc.target<"Ascend950PR_9579">} {
           }
         }
         hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 3
-        hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 12
+        hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 13
         hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 2
-        hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 11
-        %alloc_14 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_14 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<8>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
-        %alloc_15 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        annotation.mark %alloc_15 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<9>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
+        hivm.hir.sync_block_wait[<CUBE>, <PIPE_V>, <PIPE_FIX>] flag = 12
         %alloc_16 = memref.alloc() : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc_16 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<10>} : memref<4x2x16x8xf32, #hivm.address_space<cbuf>>
         %alloc_17 = memref.alloc() : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
         annotation.mark %alloc_17 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<11>} : memref<16x2x16x8xf32, #hivm.address_space<cbuf>>
-        hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
-        %73 = hivm.hir.convert_layout %alloc_14 output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
+        %73 = hivm.hir.convert_layout %alloc_11 output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
         %memspacecast_18 = memref.memory_space_cast %73 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
         %74 = bufferization.to_tensor %memspacecast_18 restrict writable : memref<32x32xf32>
-        hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
-        %75 = hivm.hir.convert_layout %alloc_15 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
+        %75 = hivm.hir.convert_layout %alloc_12 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
         %memspacecast_19 = memref.memory_space_cast %75 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
         %76 = bufferization.to_tensor %memspacecast_19 restrict writable : memref<32x128xf32>
         %77 = linalg.matmul {indexing_maps = [#map1, #map2, #map3], input_precision = "ieee"} ins(%74, %76 : tensor<32x32xf32>, tensor<32x128xf32>) outs(%13 : tensor<32x128xf32>) -> tensor<32x128xf32>
         %alloc_20 = memref.alloc() : memref<32x128xf32, #hivm.address_space<ub>>
         annotation.mark %alloc_20 {effects = ["write", "read"], hivm.tightly_coupled_buffer = #hivm.tightly_coupled_buffer<18>} : memref<32x128xf32, #hivm.address_space<ub>>
         hivm.hir.fixpipe {dma_mode = #hivm.dma_mode<nz2nd>} ins(%77 : tensor<32x128xf32>) outs(%alloc_20 : memref<32x128xf32, #hivm.address_space<ub>>)
+        hivm.hir.sync_block_set[<CUBE>, <PIPE_FIX>, <PIPE_V>] flag = 2
+        hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 0
         %78 = hivm.hir.convert_layout %alloc_16 output_shape [32, 32] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<4x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x32xf32, #hivm.address_space<cbuf>>
         %memspacecast_21 = memref.memory_space_cast %78 : memref<32x32xf32, #hivm.address_space<cbuf>> to memref<32x32xf32>
         %79 = bufferization.to_tensor %memspacecast_21 restrict writable : memref<32x32xf32>
+        hivm.hir.sync_block_wait[<CUBE>, <PIPE_MTE3>, <PIPE_MTE1>] flag = 1
         %80 = hivm.hir.convert_layout %alloc_17 output_shape [32, 128] {dstLayout = #hivm.data_layout<ND>, srcLayout = #hivm.data_layout<nZ>} : (memref<16x2x16x8xf32, #hivm.address_space<cbuf>>) -> memref<32x128xf32, #hivm.address_space<cbuf>>
         %memspacecast_22 = memref.memory_space_cast %80 : memref<32x128xf32, #hivm.address_space<cbuf>> to memref<32x128xf32>
         %81 = bufferization.to_tensor %memspacecast_22 restrict writable : memref<32x128xf32>
