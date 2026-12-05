@@ -264,11 +264,23 @@ static EffectsTy filterOuterEffects(EffectsTy effects, Operation *op) {
   return filtered;
 }
 
-// Apply the same call whitelist to nested KDA ops as to standalone calls.
+// Model stride helper effects while recursively analyzing KDA regions.
 static bool collectKdaEffects(Operation *root, EffectsTy &effects) {
   auto result = root->walk<WalkOrder::PreOrder>([&](Operation *op) {
-    if (isKnownNoMemoryEffectCall(op))
+    if (auto call = dyn_cast<func::CallOp>(op)) {
+      bool load = call.getCallee().starts_with("triton_stride_load");
+      bool store = call.getCallee().starts_with("triton_stride_store");
+      if (!load && !store)
+        return WalkResult::interrupt();
+      if (call.getNumOperands() == 0 ||
+          !isa<BaseMemRefType>(call.getOperand(0).getType()))
+        return WalkResult::interrupt();
+      if (load)
+        effects.emplace_back(MemoryEffects::Read::get(), &op->getOpOperand(0));
+      else
+        effects.emplace_back(MemoryEffects::Write::get(), &op->getOpOperand(0));
       return WalkResult::skip();
+    }
 
     bool recursive = op->hasTrait<OpTrait::HasRecursiveMemoryEffects>();
     if (auto interface = dyn_cast<MemoryEffectOpInterface>(op))
